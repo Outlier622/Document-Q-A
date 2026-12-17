@@ -1,0 +1,22 @@
+{
+  "live": true,
+  "engine": "both",
+  "input_rate": 1.5,
+  "output_rate": 9.0,
+  "mode": "live",
+  "model": "gemini-3.5-flash",
+  "embedding": "all-MiniLM-L6-v2",
+  "chunk_size": 1000,
+  "overlap": 200,
+  "agent_k": 5,
+  "rag_k": 5,
+  "sets": [
+    "qasper250-v1",
+    "qasper-abstention-v1",
+    "qasper-reasoning-v1"
+  ],
+  "runs": [
+    "live-20261217T053539651791Z",
+    "live-20261217T053643841916Z"
+  ]
+}

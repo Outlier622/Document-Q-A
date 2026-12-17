@@ -24,3 +24,6 @@ app/data/
 *.tfvars.json
 crash.log
 crash.*.log
+
+# Local QASPER data
+/evaluation/datasets/qasper/

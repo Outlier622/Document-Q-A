@@ -122,8 +122,8 @@ def build_graph(model, tools, max_rounds: int, max_tool_calls: int):
     return graph.compile()
 
 
-async def run_agent(request, config, model=None) -> dict:
-    tools = build_tools(request, config.AGENT_TOP_K)
+async def run_agent(request, config, model=None, *, retriever=None) -> dict:
+    tools = build_tools(request, config.AGENT_TOP_K, retriever=retriever)
     model = model or initialize_llm()
     prompt = f"""You are a document-aware assistant. Answer in the user's language.
 Mode: {request.assistant_mode}. PDF attached: {bool(request.document_id)}.

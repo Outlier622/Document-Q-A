@@ -1,0 +1,19 @@
+{
+  "version": "qasper-reasoning-v1",
+  "source": "local questions on QASPER v0.3 test papers",
+  "size": 6,
+  "total": 273,
+  "question_ids": [
+    "qasper-reasoning-v1:1909.05190",
+    "qasper-reasoning-v1:1911.09247",
+    "qasper-reasoning-v1:1712.00733",
+    "qasper-reasoning-v1:1909.03553",
+    "qasper-reasoning-v1:1911.04873",
+    "qasper-reasoning-v1:2003.12139"
+  ],
+  "sha256": {
+    "documents": "e18ff99b5ba28da48c5d18111b1f4a0d1f05b851585f454e04362b4ce846b9a8",
+    "inputs": "d0366df5ef0fca5b2f12506b3acabdb5ac29d7e8744fb7981e8f3f76a97954df",
+    "gold": "93e01a7a257c3959d313bdfe9a2f2f00db7d8b998a5070f03427e45c5991bfe6"
+  }
+}

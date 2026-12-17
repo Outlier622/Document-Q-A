@@ -1,0 +1,431 @@
+{
+  "mode": "live",
+  "rag": {
+    "all": {
+      "attempted": 273,
+      "succeeded": 273,
+      "failed": 0,
+      "answer_f1": {
+        "mean": 0.40188850145767263,
+        "n": 245
+      },
+      "exact_match": {
+        "mean": 0.19591836734693877,
+        "n": 245
+      },
+      "evidence_recall": {
+        "mean": 0.6998699690424429,
+        "n": 210
+      },
+      "grounded_f1": {
+        "mean": 0.27572379905127054,
+        "n": 210
+      },
+      "refusal_recall": {
+        "mean": 1.0,
+        "n": 30
+      },
+      "false_refusal": {
+        "mean": 0.3813953488372093,
+        "n": 215
+      },
+      "latency_ms": {
+        "mean": 4235.641784981343,
+        "n": 273
+      },
+      "index_ms": {
+        "mean": 857.4186915754777,
+        "n": 273
+      },
+      "input_tokens": {
+        "mean": 1132.043956043956,
+        "n": 273
+      },
+      "output_tokens": {
+        "mean": 654.2857142857143,
+        "n": 273
+      },
+      "p50_ms": 3570.1313000172377,
+      "p95_ms": 8276.681779988576,
+      "refusal_precision": 0.26785714285714285,
+      "refusal_f1": 0.4225352112676056,
+      "estimated_usd": 2.071152,
+      "known_cost_usd": 2.071152,
+      "priced_rows": 273,
+      "limit_reached": 0
+    },
+    "qasper250-v1": {
+      "attempted": 250,
+      "succeeded": 250,
+      "failed": 0,
+      "answer_f1": {
+        "mean": 0.357940012869954,
+        "n": 222
+      },
+      "exact_match": {
+        "mean": 0.13063063063063063,
+        "n": 222
+      },
+      "evidence_recall": {
+        "mean": 0.7032975171515343,
+        "n": 204
+      },
+      "grounded_f1": {
+        "mean": 0.274029400984151,
+        "n": 204
+      },
+      "refusal_recall": {
+        "mean": 1.0,
+        "n": 13
+      },
+      "false_refusal": {
+        "mean": 0.37799043062200954,
+        "n": 209
+      },
+      "latency_ms": {
+        "mean": 4295.848343199119,
+        "n": 250
+      },
+      "index_ms": {
+        "mean": 872.1786619997583,
+        "n": 250
+      },
+      "input_tokens": {
+        "mean": 1130.312,
+        "n": 250
+      },
+      "output_tokens": {
+        "mean": 663.156,
+        "n": 250
+      },
+      "p50_ms": 3722.6622499874793,
+      "p95_ms": 8280.825934989844,
+      "refusal_precision": 0.14130434782608695,
+      "refusal_f1": 0.24761904761904763,
+      "estimated_usd": 1.915968,
+      "known_cost_usd": 1.915968,
+      "priced_rows": 250,
+      "limit_reached": 0
+    },
+    "qasper-abstention-v1": {
+      "attempted": 17,
+      "succeeded": 17,
+      "failed": 0,
+      "answer_f1": {
+        "mean": 1.0,
+        "n": 17
+      },
+      "exact_match": {
+        "mean": 1.0,
+        "n": 17
+      },
+      "evidence_recall": {
+        "mean": null,
+        "n": 0
+      },
+      "grounded_f1": {
+        "mean": null,
+        "n": 0
+      },
+      "refusal_recall": {
+        "mean": 1.0,
+        "n": 17
+      },
+      "false_refusal": {
+        "mean": null,
+        "n": 0
+      },
+      "latency_ms": {
+        "mean": 3564.216417647378,
+        "n": 17
+      },
+      "index_ms": {
+        "mean": 620.5851470654392,
+        "n": 17
+      },
+      "input_tokens": {
+        "mean": 1136.6470588235295,
+        "n": 17
+      },
+      "output_tokens": {
+        "mean": 544.2352941176471,
+        "n": 17
+      },
+      "p50_ms": 3036.4373000338674,
+      "p95_ms": 6780.401779990641,
+      "refusal_precision": 1.0,
+      "refusal_f1": 1.0,
+      "estimated_usd": 0.1122525,
+      "known_cost_usd": 0.1122525,
+      "priced_rows": 17,
+      "limit_reached": 0
+    },
+    "qasper-reasoning-v1": {
+      "attempted": 6,
+      "succeeded": 6,
+      "failed": 0,
+      "answer_f1": {
+        "mean": 0.3333333333333333,
+        "n": 6
+      },
+      "exact_match": {
+        "mean": 0.3333333333333333,
+        "n": 6
+      },
+      "evidence_recall": {
+        "mean": 0.5833333333333334,
+        "n": 6
+      },
+      "grounded_f1": {
+        "mean": 0.3333333333333333,
+        "n": 6
+      },
+      "refusal_recall": {
+        "mean": null,
+        "n": 0
+      },
+      "false_refusal": {
+        "mean": 0.5,
+        "n": 6
+      },
+      "latency_ms": {
+        "mean": 3629.4070666869325,
+        "n": 6
+      },
+      "index_ms": {
+        "mean": 913.4483000088949,
+        "n": 6
+      },
+      "input_tokens": {
+        "mean": 1191.1666666666667,
+        "n": 6
+      },
+      "output_tokens": {
+        "mean": 596.5,
+        "n": 6
+      },
+      "p50_ms": 3578.0326000240166,
+      "p95_ms": 5300.019300018903,
+      "refusal_precision": 0.0,
+      "refusal_f1": null,
+      "estimated_usd": 0.0429315,
+      "known_cost_usd": 0.0429315,
+      "priced_rows": 6,
+      "limit_reached": 0
+    }
+  },
+  "agent": {
+    "all": {
+      "attempted": 273,
+      "succeeded": 273,
+      "failed": 0,
+      "answer_f1": {
+        "mean": 0.19851604718048665,
+        "n": 245
+      },
+      "exact_match": {
+        "mean": 0.07755102040816327,
+        "n": 245
+      },
+      "evidence_recall": {
+        "mean": 0.9265369352869353,
+        "n": 210
+      },
+      "grounded_f1": {
+        "mean": 0.15289356913130897,
+        "n": 210
+      },
+      "refusal_recall": {
+        "mean": 0.4666666666666667,
+        "n": 30
+      },
+      "false_refusal": {
+        "mean": 0.09302325581395349,
+        "n": 215
+      },
+      "latency_ms": {
+        "mean": 10023.678279853462,
+        "n": 273
+      },
+      "index_ms": {
+        "mean": 857.4186915754777,
+        "n": 273
+      },
+      "input_tokens": {
+        "mean": 14041.135531135531,
+        "n": 273
+      },
+      "output_tokens": {
+        "mean": 830.992673992674,
+        "n": 273
+      },
+      "p50_ms": 9082.977699988987,
+      "p95_ms": 17728.46422001019,
+      "refusal_precision": 0.4117647058823529,
+      "refusal_f1": 0.4375,
+      "estimated_usd": 7.791594,
+      "known_cost_usd": 7.791594,
+      "priced_rows": 273,
+      "limit_reached": 160
+    },
+    "qasper250-v1": {
+      "attempted": 250,
+      "succeeded": 250,
+      "failed": 0,
+      "answer_f1": {
+        "mean": 0.15591641015077523,
+        "n": 222
+      },
+      "exact_match": {
+        "mean": 0.02252252252252252,
+        "n": 222
+      },
+      "evidence_recall": {
+        "mean": 0.9243762569130216,
+        "n": 204
+      },
+      "grounded_f1": {
+        "mean": 0.13276794613641058,
+        "n": 204
+      },
+      "refusal_recall": {
+        "mean": 0.38461538461538464,
+        "n": 13
+      },
+      "false_refusal": {
+        "mean": 0.09569377990430622,
+        "n": 209
+      },
+      "latency_ms": {
+        "mean": 10031.970601999667,
+        "n": 250
+      },
+      "index_ms": {
+        "mean": 872.1786619997583,
+        "n": 250
+      },
+      "input_tokens": {
+        "mean": 13834.656,
+        "n": 250
+      },
+      "output_tokens": {
+        "mean": 829.204,
+        "n": 250
+      },
+      "p50_ms": 9072.06624999526,
+      "p95_ms": 17316.014150003324,
+      "refusal_precision": 0.2,
+      "refusal_f1": 0.2631578947368421,
+      "estimated_usd": 7.053705,
+      "known_cost_usd": 7.053705,
+      "priced_rows": 250,
+      "limit_reached": 143
+    },
+    "qasper-abstention-v1": {
+      "attempted": 17,
+      "succeeded": 17,
+      "failed": 0,
+      "answer_f1": {
+        "mean": 0.5294117647058824,
+        "n": 17
+      },
+      "exact_match": {
+        "mean": 0.5294117647058824,
+        "n": 17
+      },
+      "evidence_recall": {
+        "mean": null,
+        "n": 0
+      },
+      "grounded_f1": {
+        "mean": null,
+        "n": 0
+      },
+      "refusal_recall": {
+        "mean": 0.5294117647058824,
+        "n": 17
+      },
+      "false_refusal": {
+        "mean": null,
+        "n": 0
+      },
+      "latency_ms": {
+        "mean": 9384.336000003661,
+        "n": 17
+      },
+      "index_ms": {
+        "mean": 620.5851470654392,
+        "n": 17
+      },
+      "input_tokens": {
+        "mean": 17570.882352941175,
+        "n": 17
+      },
+      "output_tokens": {
+        "mean": 776.0588235294117,
+        "n": 17
+      },
+      "p50_ms": 9527.341799985152,
+      "p95_ms": 11329.19170000823,
+      "refusal_precision": 1.0,
+      "refusal_f1": 0.6923076923076923,
+      "estimated_usd": 0.5667945,
+      "known_cost_usd": 0.5667945,
+      "priced_rows": 17,
+      "limit_reached": 15
+    },
+    "qasper-reasoning-v1": {
+      "attempted": 6,
+      "succeeded": 6,
+      "failed": 0,
+      "answer_f1": {
+        "mean": 0.8371647509578545,
+        "n": 6
+      },
+      "exact_match": {
+        "mean": 0.8333333333333334,
+        "n": 6
+      },
+      "evidence_recall": {
+        "mean": 1.0,
+        "n": 6
+      },
+      "grounded_f1": {
+        "mean": 0.8371647509578545,
+        "n": 6
+      },
+      "refusal_recall": {
+        "mean": null,
+        "n": 0
+      },
+      "false_refusal": {
+        "mean": 0.0,
+        "n": 6
+      },
+      "latency_ms": {
+        "mean": 11489.6346500027,
+        "n": 6
+      },
+      "index_ms": {
+        "mean": 913.4483000088949,
+        "n": 6
+      },
+      "input_tokens": {
+        "mean": 12643.5,
+        "n": 6
+      },
+      "output_tokens": {
+        "mean": 1061.1666666666667,
+        "n": 6
+      },
+      "p50_ms": 9206.867950008018,
+      "p95_ms": 18873.15082499117,
+      "refusal_precision": null,
+      "refusal_f1": null,
+      "estimated_usd": 0.1710945,
+      "known_cost_usd": 0.1710945,
+      "priced_rows": 6,
+      "limit_reached": 2
+    }
+  }
+}

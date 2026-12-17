@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="465" viewBox="0 0 960 465"><rect width="960" height="465" rx="16" fill="#f1f5f9"/><g font-family="Segoe UI,Arial,sans-serif" fill="#132e42">
+<text x="28" y="41" font-size="24" font-weight="700">QASPER  /  273 papers</text>
+<text x="638" y="40" font-size="17" font-weight="700">RAG</text>
+<text x="807" y="40" font-size="17" font-weight="700">Agent</text>
+<circle cx="610" cy="34" r="8" fill="#146b77"/>
+<circle cx="779" cy="34" r="8" fill="#bf5026"/>
+<rect x="22" y="66" width="448" height="166" fill="white" rx="12"/>
+<text x="40" y="98" font-size="18" font-weight="600">Answer F1  ·  245 questions</text>
+<rect x="41" y="121" width="318.00" height="24" rx="4" fill="#e5edf4"/>
+<rect x="41" y="121" width="127.80" height="24" rx="4" fill="#146b77"/>
+<text x="371" y="139" font-size="17" font-weight="600">40.19%</text>
+<rect x="41" y="169" width="318.00" height="24" rx="4" fill="#e5edf4"/>
+<rect x="41" y="169" width="63.13" height="24" rx="4" fill="#bf5026"/>
+<text x="371" y="187" font-size="17" font-weight="600">19.85%</text>
+<rect x="488" y="66" width="448" height="166" fill="white" rx="12"/>
+<text x="506" y="98" font-size="18" font-weight="600">Evidence recall  ·  210 questions</text>
+<rect x="507" y="121" width="318.00" height="24" rx="4" fill="#e5edf4"/>
+<rect x="507" y="121" width="222.56" height="24" rx="4" fill="#146b77"/>
+<text x="837" y="139" font-size="17" font-weight="600">69.99%</text>
+<rect x="507" y="169" width="318.00" height="24" rx="4" fill="#e5edf4"/>
+<rect x="507" y="169" width="294.64" height="24" rx="4" fill="#bf5026"/>
+<text x="837" y="187" font-size="17" font-weight="600">92.65%</text>
+<rect x="22" y="248" width="448" height="166" fill="white" rx="12"/>
+<text x="40" y="280" font-size="18" font-weight="600">Mean query latency  ·  273 requests</text>
+<rect x="41" y="303" width="318.00" height="24" rx="4" fill="#e5edf4"/>
+<rect x="41" y="303" width="112.24" height="24" rx="4" fill="#146b77"/>
+<text x="371" y="321" font-size="17" font-weight="600">4.24 s</text>
+<rect x="41" y="351" width="318.00" height="24" rx="4" fill="#e5edf4"/>
+<rect x="41" y="351" width="265.63" height="24" rx="4" fill="#bf5026"/>
+<text x="371" y="369" font-size="17" font-weight="600">10.02 s</text>
+<rect x="488" y="248" width="448" height="166" fill="white" rx="12"/>
+<text x="506" y="280" font-size="18" font-weight="600">Estimated cost  ·  273 requests</text>
+<rect x="507" y="303" width="318.00" height="24" rx="4" fill="#e5edf4"/>
+<rect x="507" y="303" width="65.86" height="24" rx="4" fill="#146b77"/>
+<text x="837" y="321" font-size="17" font-weight="600">$2.07</text>
+<rect x="507" y="351" width="318.00" height="24" rx="4" fill="#e5edf4"/>
+<rect x="507" y="351" width="247.77" height="24" rx="4" fill="#bf5026"/>
+<text x="837" y="369" font-size="17" font-weight="600">$7.79</text>
+<text x="26" y="446" font-size="15" font-weight="500">Gemini 3.5 Flash   /   MiniLM + FAISS   /   Serial queries, excluding indexing   /   Estimated USD</text>
+</g></svg>

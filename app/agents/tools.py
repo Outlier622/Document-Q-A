@@ -17,10 +17,10 @@ class HistoryInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
-def build_tools(request, top_k: int):
+def build_tools(request, top_k: int, *, retriever=None):
     """Tool schemas expose questions only, never paths, session IDs or document IDs."""
     def document_search(query: str) -> dict:
-        chunks = retrieve_document(
+        chunks = (retriever or retrieve_document)(
             request.session_id, query, top_k, document_id=request.document_id,
         )
         return {"document_id": request.document_id, "excerpts": chunks}

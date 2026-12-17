@@ -40,10 +40,11 @@ def initialize_llm():
 
 
 # Create RAG chain
-def create_rag_chain(vector_store):
+def create_rag_chain(vector_store, *, llm=None):
     try:
         logger.info("Creating RAG chain")
-        llm = initialize_llm()
+        if llm is None:
+            llm = initialize_llm()
 
         prompt_template = """
         You are an assistant that answers questions strictly based on the provided document text.
