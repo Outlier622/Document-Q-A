@@ -21,3 +21,6 @@ rag_llm
 **/*.tfvars
 **/*.tfvars.json
 node_modules
+
+# Local operation journals
+steps/

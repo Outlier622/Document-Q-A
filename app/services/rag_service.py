@@ -13,8 +13,11 @@ from app.processing.evaluate_rag import evaluate_rag_with_reference
 from app.processing.generate_embeddings import get_embeddings
 from app.processing.generate_rag_chain import create_rag_chain, initialize_llm
 from app.processing.generate_text_chunks import generate_text_chunks_from_pdf
-from app.processing.generate_vector_db import create_vector_store, load_vector_store
-from app.processing.single_query_inference import run_inference
+from app.processing.generate_vector_db import create_vector_store
+from app.services.qa_index import load_qa_store
+from app.processing.single_query_inference import checked_inference
+from app.services.answer_verification import verify_answer
+from app.services.abstention import gate
 from app.schemas.rag_schema import (
     AssistantQuerySchema,
     QueryOnlySchema,
@@ -29,6 +32,7 @@ from app.services.document_retrieval_service import (
     load_session_vector_store, format_document_context, retrieve_chunks,
 )
 from app.services.query_context_service import resolve_query_context
+from app.services.query_rewrite import document_query
 from app.services.session_service import (
     create_processing_job,
     is_session_active,
@@ -47,6 +51,11 @@ _default_embeddings = None
 _default_rag_chain = None
 
 
+def clear_default_chain():
+    global _default_rag_chain
+    _default_rag_chain = None
+
+
 def _get_default_embeddings():
     global _default_embeddings
     if _default_embeddings is None:
@@ -57,7 +66,7 @@ def _get_default_embeddings():
 def _get_default_rag_chain():
     global _default_rag_chain
     if _default_rag_chain is None:
-        default_vector_store = load_vector_store(config.VECTOR_STORE_PATH)
+        default_vector_store = load_qa_store(config.VECTOR_STORE_PATH)
         _default_rag_chain = create_rag_chain(default_vector_store)
     return _default_rag_chain
 
@@ -68,14 +77,17 @@ async def query_rag_without_reference(request: QueryOnlySchema):
             raise HTTPException(status_code=400, detail="Query cannot be empty")
 
         logger.info(f"Processing query: {request.query}")
-        answer = run_inference(
-            rag_chain=_get_default_rag_chain(),
+        answer, sources, verification = await run_in_threadpool(
+            checked_inference,
+            rag_chain=await run_in_threadpool(_get_default_rag_chain),
             query=request.query,
         )
 
         return JSONResponse(
             content={
                 "query": request.query,
+                "verification": verification,
+                "abstained": verification["abstained"],
                 "answer": answer,
             }
         )
@@ -95,11 +107,12 @@ async def query_rag_with_reference(request: QueryWithReferenceSchema):
         logger.info(f"Processing query: {request.query}")
 
         if request.expected_answer:
-            result = evaluate_rag_with_reference(
+            result = await run_in_threadpool(
+                evaluate_rag_with_reference,
                 query=request.query,
                 expected_answer=request.expected_answer,
-                rag_chain=_get_default_rag_chain(),
-                embeddings=_get_default_embeddings(),
+                rag_chain=await run_in_threadpool(_get_default_rag_chain),
+                embeddings=await run_in_threadpool(_get_default_embeddings),
             )
 
             return JSONResponse(
@@ -107,13 +120,16 @@ async def query_rag_with_reference(request: QueryWithReferenceSchema):
                     "query": result.get("query"),
                     "expected_answer": result.get("expected_answer"),
                     "actual": result.get("actual"),
+                    "verification": result.get("verification"),
+                    "abstained": (result.get("verification") or {}).get("abstained", False),
                     "cosine_similarity": result.get("cosine_similarity"),
                     "context": result.get("context"),
                 }
             )
 
-        answer = run_inference(
-            rag_chain=_get_default_rag_chain(),
+        answer, sources, verification = await run_in_threadpool(
+            checked_inference,
+            rag_chain=await run_in_threadpool(_get_default_rag_chain),
             query=request.query,
         )
 
@@ -122,6 +138,8 @@ async def query_rag_with_reference(request: QueryWithReferenceSchema):
                 "query": request.query,
                 "expected_answer": "N/A",
                 "actual": answer,
+                "verification": verification,
+                "abstained": verification["abstained"],
                 "cosine_similarity": "N/A",
                 "context": ["N/A"],
             }
@@ -161,12 +179,15 @@ async def generate_vector_store_for_pdf(
             document_id=document_id,
         )
 
-        chunks = generate_text_chunks_from_pdf(
+        chunks = await run_in_threadpool(
+            generate_text_chunks_from_pdf,
             saved_pdf_path,
             output_text_file_path,
+            document_id=document_id,
+            source_name=uploaded_filename,
         )
 
-        create_vector_store(chunks, saved_vector_store_path)
+        await run_in_threadpool(create_vector_store, chunks, saved_vector_store_path)
 
         storage_service.sync_processed_artifacts(
             session_id=session_id,
@@ -724,15 +745,15 @@ def rewrite_query_with_history(
     chat_history,
     document_id: str | None,
 ):
+    rewritten = document_query(query, chat_history, document_id)
+    if rewritten != query:
+        return rewritten
     history_text = format_chat_history(
         chat_history=chat_history,
         current_document_id=document_id,
         max_turns=4,
-        scope="all",
+        scope="document",
     )
-
-    logger.info(f"Original query: {query}")
-    logger.info(f"History text used for rewrite:\n{history_text}")
 
     if not history_text:
         return query
@@ -848,25 +869,19 @@ Answer:
         return _web_failure_answer(query), [], False, str(error)
 
 
-def _retrieve_document_context(vector_store, query: str, top_k: int = 5) -> str:
-    return format_document_context(retrieve_chunks(vector_store, query, top_k))
-
-
 def answer_hybrid_question(
     query: str,
     chat_history,
     document_id: str,
     current_vector_store,
-) -> tuple[str, str]:
+) -> tuple[str, str, list[dict]]:
     standalone_query = rewrite_query_with_history(
         query=query,
         chat_history=chat_history,
         document_id=document_id,
     )
-    document_context = _retrieve_document_context(
-        vector_store=current_vector_store,
-        query=standalone_query,
-    )
+    excerpts = retrieve_chunks(current_vector_store, standalone_query)
+    document_context = format_document_context(excerpts)
     recent_history_text = format_chat_history(
         chat_history=chat_history,
         current_document_id=document_id,
@@ -902,12 +917,14 @@ Answer:
         return (
             answer or "I could not generate a mixed-source answer.",
             standalone_query,
+            excerpts,
         )
     except Exception as error:
         logger.error(f"Hybrid question answering failed: {error}")
         return (
             "I could not combine the document with general guidance.",
             standalone_query,
+            excerpts,
         )
 
 
@@ -916,16 +933,14 @@ def answer_document_and_web(
     chat_history,
     document_id: str,
     current_vector_store,
-) -> tuple[str, str, list[dict], bool, str | None]:
+) -> tuple[str, str, list[dict], bool, str | None, list[dict]]:
     standalone_query = rewrite_query_with_history(
         query=query,
         chat_history=chat_history,
         document_id=document_id,
     )
-    document_context = _retrieve_document_context(
-        vector_store=current_vector_store,
-        query=standalone_query,
-    )
+    excerpts = retrieve_chunks(current_vector_store, standalone_query)
+    document_context = format_document_context(excerpts)
     recent_history_text = format_chat_history(
         chat_history=chat_history,
         current_document_id=document_id,
@@ -970,6 +985,7 @@ Answer:
             grounded["web_sources"],
             grounded["web_search_used"],
             None,
+            excerpts,
         )
     except Exception as error:
         logger.exception("Document-and-web question answering failed")
@@ -979,6 +995,7 @@ Answer:
             [],
             False,
             str(error),
+            excerpts,
         )
 
 
@@ -992,6 +1009,8 @@ def _build_response(
     web_search_used: bool = False,
     web_sources: list[dict] | None = None,
     web_search_error: str | None = None,
+    document_sources=None,
+    verification=None,
 ):
     return JSONResponse(
         content={
@@ -1003,6 +1022,9 @@ def _build_response(
             "document_id": request.document_id,
             "source_type": source_type,
             "used_document_retrieval": used_document_retrieval,
+            "document_sources": document_sources or [],
+            "verification": verification,
+            "abstained": (verification or {}).get("abstained", False),
             "web_search_enabled": request.web_search_enabled,
             "web_search_used": web_search_used,
             "web_sources": web_sources or [],
@@ -1064,6 +1086,7 @@ async def query_assistant(request: AssistantQuerySchema):
             except Exception as error:
                 logger.exception("Agent execution failed")
                 raise HTTPException(502, "Agent could not complete the request. Please retry.") from error
+            result["abstained"] = (result.get("verification") or {}).get("abstained", False)
             _save_answer(
                 request, result["answer"], result["query_category"], result["source_type"],
                 web_search_used=result["web_search_used"], web_sources=result["web_sources"],
@@ -1109,19 +1132,21 @@ async def query_assistant(request: AssistantQuerySchema):
                 chat_history=request.chat_history,
                 document_id=request.document_id,
             )
-            _save_answer(
-                request,
-                answer,
-                query_category,
-                "conversation_history",
-            )
+            verification = None
+            source = "conversation_history"
+            if request.assistant_mode == "strict":
+                eligible = [{"text": item.query + "\n" + (item.answer or "")}
+                            for item in request.chat_history if item.document_id == request.document_id
+                            and item.source_type in {"uploaded_document", "conversation_history"}]
+                answer, verification = gate(request.query, answer, eligible)
+                verification["scope"] = "conversation_history"
+                if verification["abstained"]:
+                    source = "insufficient_evidence"
+            _save_answer(request, answer, query_category, source)
             return _build_response(
-                request=request,
-                query_category=query_category,
-                answer=answer,
-                standalone_query=request.query,
-                source_type="conversation_history",
-                used_document_retrieval=False,
+                request=request, query_category=query_category, answer=answer,
+                standalone_query=request.query, source_type=source,
+                used_document_retrieval=False, verification=verification,
             )
 
         if query_category == "GENERAL":
@@ -1187,7 +1212,8 @@ async def query_assistant(request: AssistantQuerySchema):
             )
 
         try:
-            current_vector_store = load_session_vector_store(
+            current_vector_store = await run_in_threadpool(
+                load_session_vector_store,
                 request.session_id, request.document_id,
             )
         except FileNotFoundError as error:
@@ -1202,7 +1228,9 @@ async def query_assistant(request: AssistantQuerySchema):
                 web_sources,
                 web_search_used,
                 web_search_error,
-            ) = answer_document_and_web(
+                sources,
+            ) = await run_in_threadpool(
+                answer_document_and_web,
                 query=request.query,
                 chat_history=request.chat_history,
                 document_id=request.document_id,
@@ -1213,6 +1241,12 @@ async def query_assistant(request: AssistantQuerySchema):
                 if web_search_used
                 else "document_and_web_search_unavailable"
             )
+            if web_search_used:
+                verification = verify_answer(answer, sources)
+            else:
+                answer, verification = gate(standalone_query, answer, sources)
+                if verification["abstained"]:
+                    source_type = "insufficient_evidence"
             _save_answer(
                 request,
                 answer,
@@ -1228,31 +1262,36 @@ async def query_assistant(request: AssistantQuerySchema):
                 standalone_query=standalone_query,
                 source_type=source_type,
                 used_document_retrieval=True,
+                verification=verification, document_sources=sources,
                 web_search_used=web_search_used,
                 web_sources=web_sources,
                 web_search_error=web_search_error,
             )
 
         if query_category == "HYBRID":
-            answer, standalone_query = answer_hybrid_question(
+            answer, standalone_query, sources = await run_in_threadpool(
+                answer_hybrid_question,
                 query=request.query,
                 chat_history=request.chat_history,
                 document_id=request.document_id,
                 current_vector_store=current_vector_store,
             )
+            answer, verification = gate(standalone_query, answer, sources)
+            source_type = "insufficient_evidence" if verification["abstained"] else "document_and_general_knowledge"
             _save_answer(
                 request,
                 answer,
                 query_category,
-                "document_and_general_knowledge",
+                source_type,
             )
             return _build_response(
                 request=request,
                 query_category=query_category,
                 answer=answer,
                 standalone_query=standalone_query,
-                source_type="document_and_general_knowledge",
+                source_type=source_type,
                 used_document_retrieval=True,
+                verification=verification, document_sources=sources,
             )
 
         current_rag_chain = create_rag_chain(current_vector_store)
@@ -1266,19 +1305,22 @@ async def query_assistant(request: AssistantQuerySchema):
         else:
             standalone_query = request.query
 
-        answer = run_inference(
+        answer, sources, verification = await run_in_threadpool(
+            checked_inference,
             rag_chain=current_rag_chain,
             query=standalone_query,
         )
-        _save_answer(request, answer, query_category, "uploaded_document")
+        source_type = "insufficient_evidence" if verification["abstained"] else "uploaded_document"
+        _save_answer(request, answer, query_category, source_type)
 
         return _build_response(
             request=request,
             query_category=query_category,
             answer=answer,
             standalone_query=standalone_query,
-            source_type="uploaded_document",
+            source_type=source_type,
             used_document_retrieval=True,
+            verification=verification, document_sources=sources,
         )
 
     except HTTPException:

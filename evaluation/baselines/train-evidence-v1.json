@@ -1,0 +1,26 @@
+{
+  "source": "qasper-v0.3",
+  "split": "train",
+  "documents": 888,
+  "questions": 2593,
+  "retained_documents": 845,
+  "retained_queries": 2233,
+  "excluded": {
+    "disputed": 7,
+    "unanswerable": 271,
+    "no_unique_evidence": 82
+  },
+  "query_passage_links": 4088,
+  "kinds": {
+    "paragraph": 3573,
+    "caption": 375,
+    "heading": 140
+  },
+  "multi_evidence_queries": 825,
+  "partially_resolved_queries": 6,
+  "unresolved_in_retained": {
+    "ambiguous": 6
+  },
+  "membership_sha256": "4b505e50d0a74268f51819bca27feda58e27215338f48e9f07dffa784fc55c4f",
+  "data_sha256": "57cadd416bf91a7f7213cd165654a87cb3595ffa12678b0f26f143f34ff87b2f"
+}

@@ -185,6 +185,7 @@ def restore_session_state(session_data: dict):
     st.session_state.document_id = session_data.get("document_id")
     st.session_state.uploaded_filename = session_data.get("uploaded_filename")
     st.session_state.chat_history = session_data.get("chat_history", [])
+    st.session_state.documents = session_data["documents"]
     st.session_state.session_loaded = True
 
     if "assistant_mode" not in st.session_state:
@@ -212,6 +213,7 @@ def reset_frontend_after_end():
         "uploaded_filename",
         "chat_history",
         "session_loaded",
+        "documents",
         "assistant_mode",
         "web_search_enabled",
     ):
@@ -263,6 +265,166 @@ def _render_history_entry(entry: dict, history_number: int):
             st.caption(" | ".join(metadata))
 
         _render_web_sources(web_sources)
+
+
+def manage_selected_pdf(uid):
+    url = f"{API_BASE_URL}/rag/sessions/{st.session_state.session_id}/documents/{uid}"
+    with st.expander("Manage selected PDF"):
+        if st.button("Check index", key=f"check-{uid}"):
+            try:
+                result = requests.get(url + "/index", timeout=30)
+                result.raise_for_status()
+                info = result.json()
+                st.write(f"Index: {info['status']} | {info['chunks']} chunks")
+                st.caption(f"{info['index_bytes']:,} bytes | PDF available: {info['pdf_available']}")
+            except requests.RequestException as error:
+                st.error(f"Index check failed: {error}")
+
+        action = st.radio("Action", ["Rebuild index", "Replace PDF", "Delete PDF"],
+                          key=f"action-{uid}")
+        files = None
+        allowed = True
+        if action == "Replace PDF":
+            upload = st.file_uploader("New version", type=["pdf"], key=f"replace-{uid}")
+            if upload:
+                files = {"pdf_file": (upload.name, upload.getvalue(), "application/pdf")}
+            allowed = bool(upload)
+        if action == "Rebuild index":
+            st.caption("Rebuild from the saved PDF and keep its chat.")
+        else:
+            st.warning("This permanently removes the selected PDF, its index and its linked chat.")
+            confirmed = st.checkbox(f"Confirm {action.lower()} for {uid[:8]}",
+                                    key=f"confirm-{action}-{uid}")
+            allowed = allowed and confirmed
+        if st.button(action, key=f"apply-{action}-{uid}", disabled=not allowed):
+            try:
+                with st.spinner(action):
+                    if action == "Rebuild index":
+                        response = requests.post(url + "/reindex", timeout=900)
+                    elif action == "Replace PDF":
+                        response = requests.put(url, files=files, timeout=900)
+                    else:
+                        response = requests.delete(url, timeout=60)
+                    response.raise_for_status()
+            except requests.RequestException as error:
+                detail = str(error)
+                if error.response is not None:
+                    try:
+                        detail = error.response.json().get("detail", detail)
+                    except ValueError:
+                        pass
+                st.error(f"{action} failed: {detail}")
+                return
+            st.session_state.session_loaded = False
+            st.session_state.library_notice = f"{action} completed."
+            st.rerun()
+
+
+def show_verification(report):
+    if not report:
+        return
+    if report.get("abstained"):
+        st.warning("Insufficient evidence. The unsupported answer or conclusion was withheld.")
+        st.caption("Reasons: " + ", ".join(report["reasons"]))
+    elif report["status"] == "needs_review":
+        st.warning("Some statements need review against the PDF excerpts.")
+    else:
+        st.caption("Local PDF checks passed for wording or arithmetic. Meaning is not verified.")
+    if report.get("scope") == "conversation_history":
+        st.caption("Checked against conversation history only.")
+        return
+    with st.expander("Claim sources", expanded=True):
+        for item in report["claims"]:
+            st.text(item["claim"])
+            if item["issues"]:
+                st.caption("Review: " + ", ".join(item["issues"]))
+            if "computed" in item:
+                st.caption("Calculated: " + item["computed"])
+            for match in item["matches"]:
+                ref = match["citation"] or match["excerpt_id"]
+                filename = match.get("filename") or "Document"
+                uid = match.get("document_id")
+                if uid:
+                    filename += f" ({uid[:8]})"
+                page = match["page"] or "unknown"
+                kind = match.get("match_type", "excerpt")
+                label = {"literal": "Text match", "paraphrase": "Possible paraphrase",
+                         "operand": f"Operand {match.get('operand_index')}"}.get(kind, "Excerpt")
+                st.text(f"{label} | {ref} | {filename} | Page {page}")
+                if match.get("paragraphs"):
+                    for para in match["paragraphs"]:
+                        st.caption(f"Paragraph {para['paragraph']} | {para.get('section') or 'Untitled'}")
+                        st.text(para["quote"])
+                else:
+                    st.caption("Paragraph unavailable")
+                    st.text(match.get("quote", ""))
+
+
+def show_retrieval_decision(decision, label="PDF"):
+    if not decision:
+        return
+    if decision["rounds"] == 2:
+        reasons = ", ".join(decision["reasons"])
+        st.caption(f"{label} | Retry ({reasons}) | {decision['new_candidates']} new candidates")
+        st.text(decision["retry_query"])
+    else:
+        st.caption(f"{label} | One search")
+    if decision["remaining"]:
+        st.caption("Check evidence: " + ", ".join(decision["remaining"]))
+
+
+def library_question(docs, mode):
+    st.caption("Uses only the selected PDFs. No web or chat history. Analysis sends excerpts "
+               "to the configured model. Preview searches locally.")
+    selected = st.multiselect("PDFs in analysis order", list(docs), default=list(docs)[:2],
+                              format_func=lambda uid: f"{docs[uid]} ({uid[:8]})",
+                              max_selections=8)
+    for i, uid in enumerate(selected, 1):
+        st.text(f"D{i}  {docs[uid]} ({uid[:8]})")
+    query = st.text_area("Question for the selected PDFs", max_chars=4000)
+    disabled = len(selected) < 2 or not query.strip()
+    preview = st.button("Preview evidence", disabled=disabled)
+    submit = st.button("Analyze PDFs", disabled=disabled, type="primary")
+    if not (preview or submit):
+        return
+    body = dict(session_id=st.session_state.session_id, document_ids=selected, query=query)
+    if submit:
+        body["mode"] = "compare" if mode == "Compare PDFs" else "synthesize"
+    endpoint = "query" if submit else "retrieve"
+    with st.spinner("Analyzing PDFs..." if submit else "Searching PDFs..."):
+        try:
+            response = requests.post(f"{API_BASE_URL}/rag/library/{endpoint}",
+                                     json=body, timeout=300)
+            response.raise_for_status()
+            result = response.json()
+        except requests.RequestException as error:
+            detail = str(error)
+            if error.response is not None:
+                try:
+                    detail = error.response.json().get("detail", detail)
+                except ValueError:
+                    pass
+            st.error(f"Library request failed: {detail}")
+            return
+    if result.get("plan"):
+        st.subheader("Retrieval plan")
+        for task in result["plan"]:
+            refs = ", ".join(task["excerpts"]) or "No excerpt retained"
+            st.text(f"{task['id']}. {task['query']} | {refs}")
+            for label, decision in task.get("decisions", {}).items():
+                show_retrieval_decision(decision, label)
+            if task.get("retrieval_query", task["query"]) != task["query"]:
+                st.caption(f"Search: {task['retrieval_query']}")
+    if submit:
+        st.subheader("Answer")
+        st.write(result["answer"])
+        show_verification(result.get("verification"))
+    st.subheader("Evidence")
+    for item in result["document_sources"]:
+        page = item["metadata"].get("page") or "unknown"
+        label = f"[{item['citation']}] {item['filename']} ({item['document_id'][:8]}) | p. {page}"
+        with st.expander(label):
+            st.text(item["text"])
 
 
 def main():
@@ -339,75 +501,54 @@ def main():
                 st.error(f"Failed to end conversation: {error}")
 
         st.divider()
-        st.header("Optional Document")
-
-        uploaded_file = st.file_uploader(
-            "Choose a PDF file",
-            type=["pdf"],
-            accept_multiple_files=False,
-        )
-
-        if uploaded_file is not None:
-            st.write(f"Selected file: `{uploaded_file.name}`")
-
-            if st.button("Upload and Process PDF"):
-                with st.spinner("Uploading and processing PDF..."):
+        st.header("PDF library")
+        if notice := st.session_state.pop("library_notice", None):
+            st.success(notice)
+        files = st.file_uploader("Add PDFs", type=["pdf"], accept_multiple_files=True)
+        if files and st.button("Upload and process"):
+            for uploaded in files:
+                with st.spinner(f"Processing {uploaded.name}..."):
                     try:
-                        result = upload_pdf_to_backend(
-                            uploaded_file=uploaded_file,
-                            session_id=st.session_state.session_id,
-                        )
-
+                        result = upload_pdf_to_backend(uploaded, st.session_state.session_id)
                         if result.get("job_id"):
-                            status_placeholder = st.empty()
-                            status_placeholder.info(
-                                "PDF uploaded and queued for background processing."
-                            )
                             job = wait_for_processing_job(
-                                job_id=result["job_id"],
-                                timeout_seconds=900,
-                                poll_interval_seconds=2,
-                                status_placeholder=status_placeholder,
-                            )
-
+                                job_id=result["job_id"], timeout_seconds=900,
+                                poll_interval_seconds=2, status_placeholder=st.empty())
                             if job.get("status") != "COMPLETED":
-                                last_error = job.get("last_error") or "Unknown error"
-                                st.error(
-                                    f"Document processing ended with status "
-                                    f"{job.get('status')}: {last_error}"
-                                )
-                                return
-
-                            result = job
-                            status_placeholder.success(
-                                "Background document processing completed."
-                            )
-
-                        st.session_state.document_id = result.get("document_id")
-                        st.session_state.uploaded_filename = result.get(
-                            "uploaded_filename",
-                            uploaded_file.name,
-                        )
-
-                        # Keep document-independent general and web-only turns,
-                        # but remove history tied to the previously active PDF.
-                        st.session_state.chat_history = [
-                            item
-                            for item in st.session_state.chat_history
-                            if item.get("document_id") is None
-                        ]
-
-                        st.success("PDF uploaded and attached to this conversation.")
-
+                                st.error(f"{uploaded.name}: {job.get('last_error') or job['status']}")
+                                continue
+                        st.success(f"Added {uploaded.name}")
                     except (requests.exceptions.RequestException, TimeoutError) as error:
-                        st.error(f"Failed to upload PDF: {error}")
+                        st.error(f"{uploaded.name}: {error}")
+            st.session_state.session_loaded = False
 
-        st.divider()
-        st.header("Current Document")
+        if st.button("Refresh library") or not st.session_state.session_loaded:
+            try:
+                restore_session_state(start_or_resume_backend_session(st.session_state.client_id))
+            except requests.RequestException as error:
+                st.error(f"Could not refresh library: {error}")
+                st.stop()
 
-        if st.session_state.document_id:
-            st.write(f"File: `{st.session_state.uploaded_filename}`")
-            st.write(f"Document ID: `{st.session_state.document_id}`")
+        docs = {d["document_id"]: d["uploaded_filename"] for d in st.session_state.documents}
+        if docs:
+            selected = st.selectbox(
+                "Ask about", list(docs), index=list(docs).index(st.session_state.document_id),
+                format_func=lambda uid: f"{docs[uid]} ({uid[:8]})",
+                key=f"pdf-{st.session_state.session_id}-{st.session_state.document_id}",
+            )
+            if selected != st.session_state.document_id:
+                try:
+                    response = requests.post(
+                        f"{API_BASE_URL}/rag/sessions/{st.session_state.session_id}"
+                        f"/documents/{selected}/select", timeout=30)
+                    response.raise_for_status()
+                    restore_session_state(response.json())
+                    st.rerun()
+                except requests.RequestException as error:
+                    st.error(f"Could not select document: {error}")
+                    st.stop()
+            st.caption("Select the single-chat PDF here. Choose multiple PDFs in the main panel.")
+            manage_selected_pdf(selected)
         else:
             st.info("No PDF attached. Assistant mode remains available.")
 
@@ -431,6 +572,13 @@ def main():
         "Ask general questions, search current web information, or upload a "
         "PDF for document-grounded answers and document/web comparison."
     )
+
+    if len(docs) >= 2:
+        scope = st.radio("Question scope", ["Single PDF / chat", "Compare PDFs", "Synthesize PDFs"],
+                         horizontal=True)
+        if scope != "Single PDF / chat":
+            library_question(docs, scope)
+            return
 
     if (
         st.session_state.assistant_mode == "strict"
@@ -516,6 +664,7 @@ def main():
                     st.write(f"**Rewritten Query**: {standalone_query}")
 
                 st.write(f"**Answer**: {answer_text}")
+                show_verification(result.get("verification"))
 
                 if web_search_error:
                     st.error(
@@ -531,12 +680,13 @@ def main():
                     with st.expander("Tools used"):
                         for step in result["agent_steps"]:
                             st.write(f"{step['tool']}: {step['status']}")
+                            show_retrieval_decision(step.get("adaptive"))
                 if result.get("document_sources"):
                     with st.expander("Retrieved document evidence"):
                         for source in result["document_sources"]:
                             page = source.get("metadata", {}).get("page")
                             if isinstance(page, int):
-                                st.caption(f"Page {page + 1}")
+                                st.caption(f"Page {page}")
                             st.write(source["text"])
 
                 history_document_id = (

@@ -1,11 +1,24 @@
 import uvicorn
 import logging
+from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.routes.rag_route import router as rag_router
+from app.services import qa_index
+from app.services.rag_service import clear_default_chain
+
+
+@asynccontextmanager
+async def lifespan(app):
+    logger.info("QA retrieval: %s", qa_index.status())
+    try:
+        yield
+    finally:
+        clear_default_chain()
+        qa_index.clear_cache()
 
 # Initialize FastAPI app
-app = FastAPI(title="RAG API", 
+app = FastAPI(title="RAG API", lifespan=lifespan,
               description="API for querying Bangla and English using a RAG system", 
               version="1.0.0")
 

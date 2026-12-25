@@ -93,6 +93,7 @@ class KafkaTests(unittest.TestCase):
 
     def test_recovery_after_attachment_does_not_rewrite_live_index(self):
         sessions.set_session_document(self.session, self.body["document_id"], "test.pdf")
+        sessions.set_session_document(self.session, str(uuid.uuid4()), "later.pdf")
         sessions.mark_processing_job_processing(self.body["job_id"], 3)
         with patch.object(worker, "process_document_job") as process:
             self.process()

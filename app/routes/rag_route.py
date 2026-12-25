@@ -2,6 +2,7 @@ import uuid
 
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel, Field
 
 from app.config.configuration import Config
 from app.core.logger import configure_logging
@@ -12,6 +13,11 @@ from app.schemas.rag_schema import (
     QueryWithReferenceSchema,
     StartOrResumeSessionSchema,
 )
+from app.agents.library import AnalysisRequest, analyze_library
+from app.services.library_search import LibraryRequest
+from app.services.decomposition import decompose, retrieve_plan
+from app.services.query_rewrite import document_query
+from app.services.library_service import index_status, manage
 from app.services.rag_service import (
     enqueue_pdf_processing,
     generate_vector_store_for_pdf,
@@ -21,15 +27,60 @@ from app.services.rag_service import (
 )
 from app.services.session_service import (
     end_session,
+    get_active_session,
+    select_document,
     get_processing_job,
     is_session_active,
     start_or_resume_session,
 )
+from app.services.document_retrieval_service import retrieve_document
+from app.services.qa_index import status as retrieval_status
 
 
 router = APIRouter()
 logger = configure_logging("RAG_ROUTE")
 config = Config()
+
+
+class RetrievalRequest(BaseModel):
+    session_id: str
+    document_id: str | None = None
+    query: str = Field(min_length=1, max_length=4000)
+    top_k: int = Field(default=5, ge=1, le=20, strict=True)
+
+
+@router.post("/library/retrieve")
+def retrieve_library(request: LibraryRequest):
+    return retrieve_plan(request, decompose(request.query))
+
+
+@router.post("/library/query")
+async def query_library(request: AnalysisRequest):
+    return await analyze_library(request, config.AGENT_TIMEOUT_SECONDS)
+
+
+@router.get("/retrieval/status")
+def retrieval_info():
+    return retrieval_status()
+
+
+@router.post("/retrieve")
+def retrieve(request: RetrievalRequest):
+    """Inspect session-scoped evidence without calling a generation model."""
+    if not request.query.strip():
+        raise HTTPException(400, "Query cannot be empty")
+    session = get_active_session(request.session_id, request.document_id)
+    if not session:
+        raise HTTPException(409, "Inactive session")
+    uid = session["document_id"] if request.document_id is None else request.document_id
+    query = document_query(request.query, session["chat_history"], uid)
+    try:
+        excerpts = retrieve_document(request.session_id, query, request.top_k, uid)
+    except FileNotFoundError as exc:
+        raise HTTPException(404, "Document not available for this session") from exc
+    decision = excerpts[0]["metadata"].get("adaptive") if excerpts else None
+    return {**retrieval_status(), "standalone_query": query, "excerpts": excerpts,
+            "adaptive": decision}
 
 
 @router.get("/")
@@ -60,6 +111,47 @@ async def start_or_resume_anonymous_session(
             status_code=400,
             detail=str(error),
         ) from error
+
+
+@router.get("/sessions/{session_id}/documents")
+def list_documents(session_id: str):
+    session = get_active_session(session_id)
+    if not session:
+        raise HTTPException(409, "Active session not found")
+    return {"document_id": session["document_id"], "documents": session["documents"]}
+
+
+@router.post("/sessions/{session_id}/documents/{document_id}/select")
+def choose_document(session_id: str, document_id: str):
+    try:
+        return select_document(session_id, document_id)
+    except FileNotFoundError as error:
+        raise HTTPException(404, str(error)) from error
+    except ValueError as error:
+        raise HTTPException(409, str(error)) from error
+
+
+DOCUMENT_PATH = "/sessions/{session_id}/documents/{document_id}"
+
+
+@router.get(DOCUMENT_PATH + "/index")
+def document_index(session_id: str, document_id: str):
+    return index_status(session_id, document_id)
+
+
+@router.post(DOCUMENT_PATH + "/reindex")
+def rebuild_document(session_id: str, document_id: str):
+    return manage(session_id, document_id, "rebuild")
+
+
+@router.put(DOCUMENT_PATH)
+def replace_document(session_id: str, document_id: str, pdf_file: UploadFile = File(...)):
+    return manage(session_id, document_id, "replace", pdf_file)
+
+
+@router.delete(DOCUMENT_PATH)
+def delete_document(session_id: str, document_id: str):
+    return manage(session_id, document_id, "delete")
 
 
 @router.post("/sessions/{session_id}/end")

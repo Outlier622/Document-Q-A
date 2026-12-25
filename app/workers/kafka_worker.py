@@ -38,7 +38,7 @@ def process_message(raw_value: bytes, queue: KafkaQueueService, config: Config):
     # Recover the crash window after attachment but before job completion.
     # Do not rewrite a live index that the API may already be querying.
     session = sessions.get_active_session(job["session_id"])
-    if session and session["document_id"] == job["document_id"]:
+    if session and sessions.has_document(session, job["document_id"]):
         sessions.mark_processing_job_completed(job_id)
         return
 

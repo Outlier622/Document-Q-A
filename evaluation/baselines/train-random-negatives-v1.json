@@ -1,0 +1,17 @@
+{
+  "split": "train",
+  "label": 0,
+  "seed": 27,
+  "strategy": "same-paper paragraph",
+  "documents": 845,
+  "queries": 2229,
+  "eligible_queries": 2229,
+  "requested": 4079,
+  "negatives": 4079,
+  "shortfall": 0,
+  "short_queries": 0,
+  "token_limit": 512,
+  "max_pair_tokens": 498,
+  "positives_sha256": "593ed92d4495ee495c6b486a349c6298ab68df8d42bdbde3b408b75e28b1d6ae",
+  "data_sha256": "55b96a570db52c65534d38d5143fa62a2ea36396fa8ccd39f1f37d894090effe"
+}

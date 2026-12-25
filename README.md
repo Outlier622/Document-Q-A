@@ -12,7 +12,7 @@ The current application runs its API, PDF processing, file storage, and SQLite d
 - Optional Google Search and combined document/web answers.
 - Assistant and Strict Document modes with different tool permissions.
 - Resumable anonymous conversations with persisted answers and web sources.
-- One active PDF per conversation; replacing it removes old document-linked messages while preserving independent general/web turns.
+- Multiple PDFs per conversation with a saved selection, per-document history and shared general/web turns.
 - Tool execution records and retrieved document evidence displayed after each answer.
 - Bounded execution with tool-call limits, a round limit, and a timeout.
 
@@ -147,7 +147,97 @@ app/data/sessions/{session_id}/
 
 PDF upload synchronously extracts text with pdfplumber, splits it, generates embeddings, and saves FAISS artifacts. Large uploads can take time. The embedding model may need downloading on its first use.
 
-SQLite stores sessions, final answers, categories, and web sources. The backend reads conversation history from the database rather than trusting a client's history payload. Stale document IDs are rejected, and answers tied to a replaced document cannot be saved as current-document turns.
+### Session PDF library
+
+Choose one or more PDFs under **PDF library** and click **Upload and process**. Streamlit uploads files sequentially, keeping completed files if a subsequent upload fails. **Ask about** selects one PDF per question. The short ID distinguishes identical filenames. Refresh the library after background jobs finish. Cross-document search is outside this workflow.
+
+- Repeat `POST /rag/upload-document-pdf` with the same session ID. Each ready PDF gets its own index and becomes the default on first attachment.
+- `GET /rag/sessions/{session_id}/documents` lists ready documents and the current document_id.
+- `POST /rag/sessions/{session_id}/documents/{document_id}/select` saves the default and returns the session with its scoped history.
+- An explicit document_id in `/rag/retrieve`, `/rag/assistant/query` or `/rag/query-by-document` targets a member without switching the default. Omitting it uses the saved selection.
+
+The server loads history for the requested PDF plus shared turns. Late replies stay with their original PDF. The session_documents table is created on startup. Legacy sessions retain their last attached PDF. Previously erased histories cannot be recovered from the old session pointer.
+
+#### Compare and synthesize PDFs
+
+With two or more ready PDFs, choose **Compare PDFs** or **Synthesize PDFs** under **Question scope**. Select 2–8 PDFs in the desired order. **Preview evidence** runs retrieval only. **Analyze PDFs** sends the question, selected excerpts, filenames and available page numbers to the configured Gemini model. It can incur API charges. These modes use neither web search nor single-document chat history. Results are request-scoped and do not change the selected PDF.
+
+POST `/rag/library/query` with a body like
+
+```json
+{
+  "session_id": "<active session>",
+  "document_ids": ["<first PDF>", "<second PDF>"],
+  "query": "Compare reported R&D spending for 2024, including the units.",
+  "mode": "compare",
+  "top_k": 10
+}
+```
+
+Use mode `synthesize` for a unified account of agreements, contradictions and gaps. For the local preview, POST the same fields except mode to `/rag/library/retrieve`. top_k is the combined evidence budget (default 10, maximum 20, at least the number of documents).
+
+Each PDF supplies its own BM25/BGE RRF candidate pool. Mixed-32 logits order the pooled results with one slot reserved per PDF. Legacy FAISS uses rank interleaving. D1E2 denotes the second ranked excerpt of the first selected PDF. Match citations to document_sources for IDs, filenames, metadata.page and original text. Page numbers may be absent for older indexes.
+
+LangGraph requests structured findings and a conclusion. The server validates document coverage and citation membership. Missing findings suppress the conclusion. A valid citation ID alone does not verify semantic support, calculations or unit conversions. Inspect the excerpts before relying on the generated comparison.
+
+#### Local question decomposition
+
+Both library endpoints use the same deterministic planner. English and Chinese patterns split explicit clauses, pairs of years and common paired metrics. For example, "Compare revenue and profit in 2023 and 2024" produces four searches, one per metric and year. Unrecognized questions use one search. If more than four tasks are detected the fourth search uses the original question to retain context.
+
+LangGraph plans, retrieves each task across the selected PDFs and requests one structured synthesis. The planner has no model calls. Multi-task retrieval interleaves documents and tasks, deduplicates chunks within each document and respects the combined top_k. Citation numbers identify the merged excerpts. The response plan maps each task to the retained citations. A match does not prove that the task was answered. A small budget may leave a task without excerpts. Preview the plan in Streamlit before generating an answer. Single-document chat is unchanged.
+
+#### Query rewriting
+
+The local Chinese/English rules handle polite openings, short year and metric substitutions and selected dependent clauses. For example, after "How much was 2023 revenue?", "What about 2024?" searches for "How much was 2024 revenue?". The local single-PDF rewrite uses prior questions scoped to the requested document, ignoring answer text and client-supplied history. Ambiguous year substitutions are left unchanged by the rules.
+
+POST `/rag/retrieve` returns standalone_query for local inspection. LangGraph receives a search hint and can refine the search. The first successful PDF search is reported as standalone_query and each completed document_search records retrieval_query. Legacy RAG retains its model-based rewrite fallback with document-scoped history. Normal answer generation can incur provider charges.
+
+Library preview and analysis both preserve the original plan query and expose retrieval_query per task. Only earlier clauses in this request supply context. Library mode has no access to single-document chat turns.
+
+#### Adaptive retrieval
+
+Mixed-32 checks each PDF search independently after reranking. A best logit of zero or below (low_score), or an explicit 1900-2099 year absent from positive-scoring top-k excerpts (missing_year), triggers one extra search if any chunks remain unseen. The initial depth is max(10, k). The retry doubles that depth and may simplify the wording or emphasize a missing year. Only unseen chunk IDs are rescored, using the original retrieval query. A stable top-k merge keeps the original order on ties. Legacy FAISS remains single-pass.
+
+The retry limit applies per document and subquestion per tool call. Library decomposition can issue several searches. No extra generation call is required for this check. The zero threshold is a heuristic without calibration. Year matches can be incidental. A remaining warning is a reason to inspect evidence and does not automatically reject the answer.
+
+Inspect adaptive on POST /rag/retrieve, agent_steps for document_search, or plan[].decisions by PDF label on the library endpoints. The trace records rounds, initial reasons, missing years, retry query when used, new candidate count and remaining warnings. In Streamlit, see Tools used or Retrieval plan.
+
+#### Post-generation evidence checks
+
+PDF retrieval answers expose verification with sentence-level claims, matched pages, unmatched quantities and review flags. RetrievalQA returns the same source documents used for generation. Library findings are checked against their own citations and the conclusion against its cited excerpts. Checks cover PDF text only. Web content and general knowledge are outside the scope.
+
+text_match means literal text was located. calculation_checked covers explicit standalone addition or subtraction with supported operands and matching units. needs_review can include correct paraphrases or implicit calculations. This local heuristic cannot establish semantic entailment. Review labels are response-only.
+
+#### Claim sources
+
+Open **Claim sources** below a generated PDF answer. Each matched claim links to evidence in the current response under `verification.claims[].matches[]`. Document ID and filename identify the PDF, including duplicate filenames. The match includes chunk_id, page, an original extracted sentence (quote), paragraph references with section and paragraph_id, and the available citation or excerpt_id. Explicit arithmetic has separate matches by operand_index. Up to three distinct candidate spans are shown per literal claim or operand. A repeated amount alone cannot establish which mention was intended.
+
+PDF page and paragraph numbers start at one. Pages count from the first physical PDF page. Paragraphs count extracted text blocks on that page, including headings. Character ranges are zero-based, end-exclusive offsets into the chunk or the normalized page text used for indexing, not PDF display coordinates. Use `quote` and `paragraphs[].quote` to inspect the original retrieved text. Literal matching normalizes whitespace, Unicode and case. A paraphrase is an approximate lexical match, not a direct quotation of the claim.
+
+Legacy indexes lacking provenance fall back to page or excerpt precision. Rebuild the index from the PDF to populate paragraph metadata. Source details are response-only and are not restored from previous chat turns.
+
+#### Insufficient evidence
+
+PDF-only generation is checked locally before returning or saving an answer. Check abstained and verification.reasons. Missing evidence, uniformly nonpositive Mixed-32 scores, absent requested years, unsupported numbers, mismatched units, invalid citations and failed arithmetic can trigger abstention. A paraphrase may pass with a review warning when terms, polarity and quantities agree. These rules can miss contradictions and reject correct paraphrases.
+
+A rejected single-PDF draft is replaced by a localized message. A library request may retain supported findings while withholding the conclusion. Inspect unsupported_documents and missing_documents. A single requested year must occur in each finding's cited evidence. For multi-year comparisons the conclusion's combined sources are checked for coverage. Invalid structured citations suppress the whole analysis.
+
+Only the final message is saved by session chat. Library responses remain request-scoped. General chat and successful web-grounded answers are outside the PDF-only gate. The check runs after generation and cannot eliminate generation costs.
+
+#### Local document management
+
+In **PDF library**, open **Manage selected PDF**. The API base path below is `/rag/sessions/{session_id}/documents/{document_id}`. These operations use local storage and run synchronously. Only manage indexes produced by this application in a trusted local directory.
+
+| Request relative to the document | Effect |
+|---|---|
+| GET `/index` | Check saved FAISS files, chunk count, size and PDF availability. Status is ready, missing or invalid. |
+| POST `/reindex` | Regenerate text, layout cache and FAISS from the saved PDF. Keep the ID and history. |
+| PUT at the base path | Send multipart `pdf_file`. Read the new document_id from the response. The previous ID, artifacts and linked history are retired on success. |
+| DELETE at the base path | Remove the PDF, extracted text, layout cache, index and linked messages. Shared messages remain. |
+
+The UI requires confirmation for replacement and deletion. If the selected document is deleted, the latest remaining attachment becomes selected. With no PDFs left, general chat remains available. Replacement of a nonselected document keeps the existing selection.
+
+New indexes are built and reopened in staging before publication. File moves are reversed on ordinary transaction failures. The in-memory retrieval cache is invalidated on publication. Run one local API process for coordinated reads. The file lock is process-local and rollback does not cover abrupt process termination or power loss. Session IDs are anonymous access identifiers, so keep this development service private.
 
 Tool steps and retrieved document excerpts are response-only: they are not restored after a restart. Graph state is not checkpointed. Keeping the same browser `client_id` allows the conversation to resume, but this anonymous identifier is not authentication.
 

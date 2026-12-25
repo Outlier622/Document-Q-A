@@ -1,0 +1,69 @@
+{
+  "base_model": "cross-encoder/ms-marco-MiniLM-L-6-v2",
+  "revision": "233902d25c440f23af6f7d6e94d2946bac0bee0a",
+  "base_sha256": "821d1aa69520101d6e0737f78a042ae25b19e5cb9160701909d10434f4aeb0ae",
+  "weights_sha256": "7636c424ea9c3b3d4b42836754bec069e15505e0be35701db8d89fbb868b72a2",
+  "train_sha256": "031ebbb02686b4ad7702d0136c42d0990854c59c54f06ff9919cc0214c98d01b",
+  "train_pairs": 11561,
+  "dev_pairs": 8530,
+  "dev_queries": 853,
+  "torch": "2.7.1+cu118",
+  "hardware": "NVIDIA GeForce RTX 3060 Laptop GPU",
+  "peak_allocated_mib": 1647.83447265625,
+  "args": {
+    "device": "cuda",
+    "epochs": 1,
+    "batch_size": 16,
+    "lr": 1e-05,
+    "seed": 32
+  },
+  "optimizer": "AdamW",
+  "weight_decay": 0.01,
+  "max_grad_norm": 1.0,
+  "trainable_parameters": 22713601,
+  "history": [
+    {
+      "epoch": 1,
+      "updates": 723,
+      "train_loss": 0.7023182953427938,
+      "dev_loss": 0.6908080111913916,
+      "metrics": {
+        "hit@5": 0.7397420867526378,
+        "recall@5": 0.5452351448178868,
+        "mrr@5": 0.41592418913638135,
+        "ndcg@5": 0.40147018858099
+      },
+      "train_seconds": 164.22730410000077,
+      "validation_seconds": 42.12682210000639
+    }
+  ],
+  "reloaded": {
+    "metrics": {
+      "hit@5": 0.7397420867526378,
+      "recall@5": 0.5452351448178868,
+      "mrr@5": 0.41592418913638135,
+      "ndcg@5": 0.40147018858099
+    },
+    "dev_loss": 0.6908080276071257,
+    "identical_weights": true,
+    "delta_vs_in_memory": {
+      "hit@5": 0.0,
+      "recall@5": 0.0,
+      "mrr@5": 0.0,
+      "ndcg@5": 0.0
+    }
+  },
+  "pretrained_metrics": {
+    "hit@5": 0.7198124267291911,
+    "recall@5": 0.5209044513619697,
+    "mrr@5": 0.4686400937866354,
+    "ndcg@5": 0.4255022501939699
+  },
+  "delta_vs_step31": {
+    "hit@5": 0.01992966002344665,
+    "recall@5": 0.024330693455917096,
+    "mrr@5": -0.05271590465025405,
+    "ndcg@5": -0.024032061612979938
+  },
+  "elapsed_seconds": 247.55929150000156
+}

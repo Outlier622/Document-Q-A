@@ -43,7 +43,9 @@ def process_document_job(
     Path(paths["text"]).parent.mkdir(parents=True, exist_ok=True)
     Path(paths["vector"]).parent.mkdir(parents=True, exist_ok=True)
 
-    chunks = generate_text_chunks_from_pdf(paths["pdf"], paths["text"])
+    chunks = generate_text_chunks_from_pdf(
+        paths["pdf"], paths["text"], document_id=document_id, source_name=uploaded_filename,
+    )
     create_vector_store(chunks, paths["vector"])
 
     storage_service.sync_processed_artifacts(

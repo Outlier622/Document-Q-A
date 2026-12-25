@@ -8,6 +8,9 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.graph.message import add_messages
 
 from app.agents.tools import build_tools
+from app.services.answer_verification import verify_answer
+from app.services.abstention import gate
+from app.services.query_rewrite import document_query
 from app.processing.generate_rag_chain import initialize_llm
 
 
@@ -68,6 +71,11 @@ def build_graph(model, tools, max_rounds: int, max_tool_calls: int):
                 try:
                     result = await tools[name].ainvoke(call["args"])
                     if name == "document_search":
+                        entry["retrieval_query"] = result["retrieval_query"]
+                        if result["excerpts"]:
+                            decision = result["excerpts"][0].get("metadata", {}).get("adaptive")
+                            if decision:
+                                entry["adaptive"] = decision
                         for chunk in result["excerpts"]:
                             item = dict(chunk, document_id=result["document_id"])
                             if item not in documents:
@@ -137,8 +145,14 @@ In strict mode answer ONLY from PDF excerpts or eligible conversation history. D
 general knowledge or claim to browse. If evidence is missing, say so.
 If no PDF is attached, do not invent its contents. Be concise and candid about tool failures.
 """
+    standalone = document_query(request.query, request.chat_history, request.document_id)
+    question = request.query
+    if standalone != request.query:
+        question = json.dumps({"question": request.query, "suggested_document_search": standalone},
+                              ensure_ascii=False)
+        prompt += "Use suggested_document_search only as a PDF lookup hint, never as evidence."
     initial = AgentState(
-        messages=[SystemMessage(content=prompt), HumanMessage(content=request.query)],
+        messages=[SystemMessage(content=prompt), HumanMessage(content=question)],
         rounds=0, tool_count=0, trace=[], document_sources=[], web_sources=[],
         web_search_used=False, web_search_error=None, limit_reached=False,
         history_used_document=False, history_has_evidence=False,
@@ -165,12 +179,26 @@ If no PDF is attached, do not invent its contents. Be concise and candid about t
         category, source = "CONVERSATION_HISTORY", "conversation_history"
     else:
         category, source = "GENERAL", "general_knowledge"
-    # Strict mode cannot return an unsupported free-form model answer without
-    # consulting any of its allowed evidence tools.
-    if request.assistant_mode == "strict" and not (state["document_sources"] or state["history_has_evidence"]):
-        answer = "未获取到文档或对话证据，无法在严格文档模式下回答。" if any("\u4e00" <= c <= "\u9fff" for c in request.query) else "No document or conversation evidence was obtained; I cannot answer in Strict Document mode."
-        category, source = "DOCUMENT", "uploaded_document"
-    return {"answer": answer, "query_category": category, "source_type": source,
+    first_search = next((step["retrieval_query"] for step in state["trace"]
+                         if "retrieval_query" in step), request.query)
+    report = None
+    attempted = any(step["tool"] == "document_search" for step in state["trace"])
+    if (attempted and not state["web_search_used"]) or request.assistant_mode == "strict":
+        evidence = state["document_sources"]
+        if not attempted and history and state["history_has_evidence"]:
+            evidence = [{"text": item.query + "\n" + (item.answer or "")}
+                        for item in request.chat_history if item.document_id == request.document_id
+                        and item.source_type in {"uploaded_document", "conversation_history"}]
+        answer, report = gate(request.query, answer, evidence)
+        if not attempted and history:
+            report["scope"] = "conversation_history"
+        if report["abstained"]:
+            category, source = "DOCUMENT", "insufficient_evidence"
+    elif doc:
+        report = verify_answer(answer, state["document_sources"])
+
+    return {"answer": answer, "standalone_query": first_search, "verification": report,
+            "query_category": category, "source_type": source,
             "used_document_retrieval": doc, "web_search_used": state["web_search_used"],
             "web_sources": state["web_sources"], "web_search_error": state["web_search_error"],
             "document_sources": state["document_sources"], "agent_steps": state["trace"],

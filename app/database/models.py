@@ -19,6 +19,15 @@ class SessionRecord(Base):
     )
 
 
+class SessionDocument(Base):
+    __tablename__ = "session_documents"
+    session_id: Mapped[str] = mapped_column(
+        Text, ForeignKey("sessions.session_id", ondelete="CASCADE"), primary_key=True)
+    document_id: Mapped[str] = mapped_column(Text, primary_key=True)
+    uploaded_filename: Mapped[str] = mapped_column(Text, nullable=False)
+    attached_at: Mapped[str] = mapped_column(Text, nullable=False)
+
+
 class MessageRecord(Base):
     __tablename__ = "messages"
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)

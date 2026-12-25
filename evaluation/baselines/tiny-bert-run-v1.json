@@ -1,0 +1,34 @@
+{
+  "model": "random-tiny-bert",
+  "tokenizer_revision": "233902d25c440f23af6f7d6e94d2946bac0bee0a",
+  "torch": "2.7.1+cpu",
+  "parameters": 1002849,
+  "args": {
+    "epochs": 1,
+    "batch_size": 16,
+    "lr": 0.0003,
+    "seed": 30,
+    "device": "cpu"
+  },
+  "train_sha256": "031ebbb02686b4ad7702d0136c42d0990854c59c54f06ff9919cc0214c98d01b",
+  "train_pairs": 11561,
+  "dev_pairs": 8530,
+  "dev_queries": 853,
+  "weights_updated": true,
+  "history": [
+    {
+      "epoch": 1,
+      "updates": 723,
+      "train_loss": 0.6387964740167408,
+      "dev_loss": 0.5677802395638939,
+      "metrics": {
+        "hit@5": 0.6201641266119577,
+        "recall@5": 0.41930076754998086,
+        "mrr@5": 0.28618601016021883,
+        "ndcg@5": 0.28054430134681163
+      },
+      "train_seconds": 52.94705810000596,
+      "validation_seconds": 5.100272399999085
+    }
+  ]
+}

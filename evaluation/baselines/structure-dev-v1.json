@@ -1,0 +1,42 @@
+{
+  "split": "dev",
+  "documents": 281,
+  "evidence": 2796,
+  "max_chars": 1000,
+  "encoder": "sentence-transformers/all-MiniLM-L6-v2",
+  "threshold": 0.35,
+  "results": {
+    "fixed": {
+      "windows": 8883,
+      "chars": 8771679,
+      "repeated": 1720400,
+      "intact": 1739,
+      "intact_rate": 0.6219599427753935,
+      "average_chars": 987.468085106383
+    },
+    "recursive": {
+      "windows": 8884,
+      "chars": 8732427,
+      "repeated": 1681148,
+      "intact": 1745,
+      "intact_rate": 0.6241058655221745,
+      "average_chars": 982.9386537595677
+    },
+    "structure": {
+      "windows": 12561,
+      "chars": 7038999,
+      "repeated": 0,
+      "intact": 2499,
+      "intact_rate": 0.8937768240343348,
+      "average_chars": 560.3852400286602
+    },
+    "semantic": {
+      "windows": 13891,
+      "chars": 7037669,
+      "repeated": 0,
+      "intact": 2499,
+      "intact_rate": 0.8937768240343348,
+      "average_chars": 506.63515945576273
+    }
+  }
+}

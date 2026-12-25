@@ -1,5 +1,7 @@
 import numpy as np
 
+from app.processing.single_query_inference import checked_inference
+
 from app.core.logger import configure_logging
 from app.processing.generate_vector_db import load_vector_store
 from app.processing.generate_rag_chain import create_rag_chain
@@ -11,12 +13,8 @@ logger = configure_logging("EVALUATE_RAG")
 def evaluate_rag_with_reference(query: str, expected_answer: str, rag_chain, embeddings):
     try:
         logger.info(f"Evaluating query: {query}")
-        # retrieved_docs = rag_chain.retriever.invoke(query)
-        result = rag_chain.invoke({"query": query})
-        answer = result.get("result", "").strip()
-
-        retrieved_docs = rag_chain.retriever.invoke(query)
-        context = [f"[Doc {i+1}]: {doc.page_content[:500]}" for i, doc in enumerate(retrieved_docs)]
+        answer, sources, verification = checked_inference(rag_chain, query)
+        context = [f"[Doc {i}]: {doc['text'][:500]}" for i, doc in enumerate(sources, 1)]
 
         answer_embedding = embeddings.embed_query(answer if answer else "Information not found in the document.")
         expected_embedding = embeddings.embed_query(expected_answer)
@@ -27,6 +25,7 @@ def evaluate_rag_with_reference(query: str, expected_answer: str, rag_chain, emb
             "query": query,
             "expected_answer": expected_answer,
             "actual": answer,
+            "verification": verification,
             "cosine_similarity": float(sim),
             "context": context
         }

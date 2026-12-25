@@ -1,4 +1,5 @@
 
+from functools import lru_cache
 from langchain_huggingface import HuggingFaceEmbeddings
 
 from app.config.configuration import Config
@@ -8,6 +9,7 @@ config=Config()
 logger = configure_logging("GENERATE_EMBEDDINGS")
 
 # Initialize HuggingFace embeddings for Bengali
+@lru_cache(maxsize=1)
 def get_embeddings():
     return HuggingFaceEmbeddings(
         model_name=config.HUGGINGFACE_EMBEDDING_MODEL,

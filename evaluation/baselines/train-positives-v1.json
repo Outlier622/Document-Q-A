@@ -1,0 +1,20 @@
+{
+  "split": "train",
+  "label": 1,
+  "documents": 845,
+  "queries": 2233,
+  "positives": 4088,
+  "kinds": {
+    "paragraph": 3573,
+    "caption": 375,
+    "heading": 140
+  },
+  "multi_positive_queries": 825,
+  "model": "cross-encoder/ms-marco-MiniLM-L-6-v2",
+  "revision": "233902d25c440f23af6f7d6e94d2946bac0bee0a",
+  "token_limit": 512,
+  "over_limit": 9,
+  "max_pair_tokens": 936,
+  "source_sha256": "57cadd416bf91a7f7213cd165654a87cb3595ffa12678b0f26f143f34ff87b2f",
+  "data_sha256": "593ed92d4495ee495c6b486a349c6298ab68df8d42bdbde3b408b75e28b1d6ae"
+}

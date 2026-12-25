@@ -2,10 +2,11 @@ import json
 import uuid
 from datetime import datetime, timezone
 
-from sqlalchemy import delete, select, update
+from sqlalchemy import select, update
 
 from app.database.database import SessionLocal, initialize_database
 from app.database.models import (
+    SessionDocument,
     MessageRecord,
     ProcessingJobRecord,
     SessionRecord,
@@ -59,15 +60,35 @@ def _job_to_dict(
     }
 
 
+def _documents(db, session):
+    rows = db.scalars(select(SessionDocument).where(
+        SessionDocument.session_id == session.session_id
+    ).order_by(SessionDocument.attached_at, SessionDocument.document_id))
+    documents = [{"document_id": row.document_id, "uploaded_filename": row.uploaded_filename}
+                 for row in rows]
+    # Sessions created before the catalog existed have only a current pointer.
+    if session.document_id and not any(d["document_id"] == session.document_id for d in documents):
+        documents.append({"document_id": session.document_id,
+                          "uploaded_filename": session.uploaded_filename})
+    return documents
+
+
+def has_document(session, document_id):
+    return bool(document_id) and any(
+        d["document_id"] == document_id for d in session["documents"])
+
+
 def _build_session_payload(
     db,
     session_record: SessionRecord,
+    document_id: str | None = None,
 ) -> dict:
-    """Build the same session payload previously returned by SQLite code."""
+    selected = session_record.document_id if document_id is None else document_id
     message_rows = db.scalars(
         select(MessageRecord)
         .where(
             MessageRecord.session_id == session_record.session_id,
+            MessageRecord.document_id.is_(None) | (MessageRecord.document_id == selected),
         )
         .order_by(
             MessageRecord.id.asc(),
@@ -103,6 +124,7 @@ def _build_session_payload(
         "uploaded_filename": session_record.uploaded_filename,
         "created_at": session_record.created_at,
         "updated_at": session_record.updated_at,
+        "documents": _documents(db, session_record),
         "chat_history": chat_history,
     }
 
@@ -153,14 +175,14 @@ def start_or_resume_session(client_id: str) -> dict:
         )
 
 
-def get_active_session(session_id: str) -> dict | None:
+def get_active_session(session_id: str, document_id: str | None = None) -> dict | None:
     """Read current document and ordered history without creating/updating a session."""
     with SessionLocal() as db:
         record = db.scalar(select(SessionRecord).where(
             SessionRecord.session_id == session_id,
             SessionRecord.status == "ACTIVE",
         ))
-        return _build_session_payload(db, record) if record is not None else None
+        return _build_session_payload(db, record, document_id) if record is not None else None
 
 
 def is_session_active(session_id: str) -> bool:
@@ -181,41 +203,47 @@ def set_session_document(
     document_id: str,
     uploaded_filename: str,
 ) -> None:
-    """Attach a processed PDF as the active document for a session.
-
-    The application keeps one active PDF per conversation. When a replacement
-    PDF becomes active, document-linked turns from the previous PDF are removed.
-    General-knowledge and web-only turns have document_id=None and are preserved.
-    """
-    now = _utc_now()
-
+    """Publish a ready index once, preserving earlier PDFs and their history."""
     with SessionLocal.begin() as db:
-        session_record = db.scalar(
-            select(SessionRecord)
-            .where(
-                SessionRecord.session_id == session_id,
-                SessionRecord.status == "ACTIVE",
-            )
-            .with_for_update()
-        )
-
-        if session_record is None:
-            raise ValueError("Active session not found")
-
-        # Kafka may redeliver after processing succeeds but before offset commit.
-        # Reattaching the same document must not erase its conversation history.
-        if session_record.document_id == document_id:
+        session = _lock_session(db, session_id)
+        if session.document_id == document_id or db.get(SessionDocument, (session_id, document_id)):
             return
-        session_record.document_id = document_id
-        session_record.uploaded_filename = uploaded_filename
-        session_record.updated_at = now
+        if session.document_id and not db.get(SessionDocument, (session_id, session.document_id)):
+            db.add(SessionDocument(session_id=session_id, document_id=session.document_id,
+                                   uploaded_filename=session.uploaded_filename or "document.pdf",
+                                   attached_at=session.updated_at))
+        now = _utc_now()
+        db.add(SessionDocument(session_id=session_id, document_id=document_id,
+                               uploaded_filename=uploaded_filename, attached_at=now))
+        session.document_id = document_id
+        session.uploaded_filename = uploaded_filename
+        session.updated_at = now
 
-        db.execute(
-            delete(MessageRecord).where(
-                MessageRecord.session_id == session_id,
-                MessageRecord.document_id.is_not(None),
-            )
-        )
+
+def _lock_session(db, session_id):
+    # SQLite ignores FOR UPDATE. Reserve its writer before reading membership.
+    if db.get_bind().dialect.name == "sqlite":
+        db.execute(update(SessionRecord).where(SessionRecord.session_id == session_id)
+                   .values(updated_at=SessionRecord.updated_at))
+    session = db.scalar(select(SessionRecord).where(
+        SessionRecord.session_id == session_id, SessionRecord.status == "ACTIVE"
+    ).with_for_update())
+    if session is None:
+        raise ValueError("Active session not found")
+    return session
+
+
+def select_document(session_id, document_id):
+    with SessionLocal.begin() as db:
+        session = _lock_session(db, session_id)
+        if session.document_id != document_id:
+            doc = db.get(SessionDocument, (session_id, document_id))
+            if not doc:
+                raise FileNotFoundError("Document not found in this session")
+            session.document_id = doc.document_id
+            session.uploaded_filename = doc.uploaded_filename
+            session.updated_at = _utc_now()
+        return _build_session_payload(db, session)
 
 
 def save_message(
@@ -237,20 +265,11 @@ def save_message(
     )
 
     with SessionLocal.begin() as db:
-        session_record = db.scalar(
-            select(SessionRecord)
-            .where(
-                SessionRecord.session_id == session_id,
-                SessionRecord.status == "ACTIVE",
-            )
-            .with_for_update()
-        )
+        session_record = _lock_session(db, session_id)
 
-        if session_record is None:
-            raise ValueError("Active session not found")
-
-        if document_id is not None and document_id != session_record.document_id:
-            raise ValueError("The active document changed; please retry the query.")
+        if (document_id is not None and document_id != session_record.document_id
+                and not db.get(SessionDocument, (session_id, document_id))):
+            raise ValueError("Document not found in this session")
 
         message_record = MessageRecord(
             session_id=session_id,

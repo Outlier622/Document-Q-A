@@ -1,0 +1,37 @@
+{
+  "split": "train",
+  "label": 0,
+  "strategy": "same-paper paragraph",
+  "depth": 10,
+  "rrf_constant": 60,
+  "model": "BAAI/bge-small-en-v1.5",
+  "revision": "5c38ec7c405ec4b44b94cc5a9bb96e735b38267a",
+  "documents": 845,
+  "eligible_queries": 2229,
+  "queries": 2229,
+  "requested": 4079,
+  "negatives": 3832,
+  "shortfall": 247,
+  "short_queries": 55,
+  "rrf_ranks": {
+    "1": 1620,
+    "2": 944,
+    "3": 447,
+    "5": 177,
+    "4": 273,
+    "6": 126,
+    "7": 88,
+    "8": 72,
+    "9": 42,
+    "10": 43
+  },
+  "sources": {
+    "bm25+faiss": 3203,
+    "bm25": 327,
+    "faiss": 302
+  },
+  "max_pair_tokens": 504,
+  "random_sha256": "55b96a570db52c65534d38d5143fa62a2ea36396fa8ccd39f1f37d894090effe",
+  "positives_sha256": "593ed92d4495ee495c6b486a349c6298ab68df8d42bdbde3b408b75e28b1d6ae",
+  "data_sha256": "8c0c759cd60131190e834d7fa3ae4fd0fa5a88b5c4b81bfed04d700250662456"
+}

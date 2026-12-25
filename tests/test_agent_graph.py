@@ -47,6 +47,22 @@ class AgentTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["agent_steps"], [])
         self.assertEqual(result["execution_engine"], "langgraph")
 
+    async def test_document_follow_up_uses_scoped_query(self):
+        from unittest.mock import Mock
+        self.request.document_id = "doc"
+        self.request.query = "What about 2025?"
+        self.request.chat_history = [ChatHistoryItem(document_id="doc", query="2024 revenue")]
+        model = ScriptedModel([call("document_search", self.request.query), AIMessage(content="ok")])
+        retrieve = Mock(return_value=[])
+        result = await run_agent(self.request, self.config, model, retriever=retrieve)
+        self.assertEqual(retrieve.call_args.args[1], "2025 revenue")
+        self.assertEqual(result["standalone_query"], "2025 revenue")
+        self.assertEqual(self.request.query, "What about 2025?")
+        with patch.object(rag_service, "_invoke_llm") as llm:
+            self.assertEqual(rag_service.rewrite_query_with_history(
+                self.request.query, self.request.chat_history, "doc"), "2025 revenue")
+            llm.assert_not_called()
+
     async def test_document_then_web_then_synthesis(self):
         self.request.document_id = "document"
         model = ScriptedModel([call("document_search"), call("web_search", call_id="call-2"),

@@ -1,0 +1,321 @@
+{
+  "design": {
+    "queries": 2158,
+    "pairs": 7104,
+    "documents": 838,
+    "replaced": 1776,
+    "counts": {
+      "random": {
+        "positive": 3552,
+        "random": 3552
+      },
+      "mixed": {
+        "positive": 3552,
+        "random": 1776,
+        "hard": 1776
+      }
+    }
+  },
+  "runs": {
+    "random-32": {
+      "config": {
+        "arm": "random",
+        "seed": 32,
+        "batch_size": 32,
+        "lr": 2e-06,
+        "epochs": 1,
+        "eval_batch_size": 10,
+        "train_sha256": "1dd34b2a71883a9def5101aea933cb8c1b28204422af019840e79aca514a5882",
+        "base_sha256": "821d1aa69520101d6e0737f78a042ae25b19e5cb9160701909d10434f4aeb0ae",
+        "dev_sha256": "76afe753e72772677a5d76c9c97488aa68955ac1c07204e94ca9c1bf085d21e8",
+        "train_pairs": 7104,
+        "dev_queries": 853,
+        "torch": "2.7.1+cu118",
+        "device": "NVIDIA GeForce RTX 3060 Laptop GPU",
+        "optimizer": "AdamW",
+        "weight_decay": 0.01,
+        "max_grad_norm": 1.0
+      },
+      "result": {
+        "epoch": 1,
+        "updates": 222,
+        "train_loss": 1.6065934460173856,
+        "dev_loss": 2.0845830519896564,
+        "metrics": {
+          "hit@5": 0.7420867526377491,
+          "recall@5": 0.5386764605173318,
+          "mrr@5": 0.5082258694802657,
+          "ndcg@5": 0.45373191917874395
+        },
+        "train_seconds": 63.85062209999887,
+        "validation_seconds": 17.07184399999096,
+        "peak_mib": 2953.666015625
+      },
+      "scores_sha256": "b650fc832689133f5373eb013c91d2184eedd5c5ecb057c168a63bf76cf0c151",
+      "weights_sha256": "c9dc1680d2bb3e64bb6205eb1ab59da30b75aa28d4a9057209568622b82844fd"
+    },
+    "random-33": {
+      "config": {
+        "arm": "random",
+        "seed": 33,
+        "batch_size": 32,
+        "lr": 2e-06,
+        "epochs": 1,
+        "eval_batch_size": 10,
+        "train_sha256": "1dd34b2a71883a9def5101aea933cb8c1b28204422af019840e79aca514a5882",
+        "base_sha256": "821d1aa69520101d6e0737f78a042ae25b19e5cb9160701909d10434f4aeb0ae",
+        "dev_sha256": "76afe753e72772677a5d76c9c97488aa68955ac1c07204e94ca9c1bf085d21e8",
+        "train_pairs": 7104,
+        "dev_queries": 853,
+        "torch": "2.7.1+cu118",
+        "device": "NVIDIA GeForce RTX 3060 Laptop GPU",
+        "optimizer": "AdamW",
+        "weight_decay": 0.01,
+        "max_grad_norm": 1.0
+      },
+      "result": {
+        "epoch": 1,
+        "updates": 222,
+        "train_loss": 1.6222329664606232,
+        "dev_loss": 2.1292910793248088,
+        "metrics": {
+          "hit@5": 0.7432590855803048,
+          "recall@5": 0.540239571107406,
+          "mrr@5": 0.5099452911293474,
+          "ndcg@5": 0.4552012256702649
+        },
+        "train_seconds": 409.2505185000191,
+        "validation_seconds": 185.8205776999821,
+        "peak_mib": 2974.45703125
+      },
+      "scores_sha256": "a446ed19f95653db23223cad6e618f60f89332d27f55216147e2814a7e8461f7",
+      "weights_sha256": "538be0796eb2b31745d206a5500d5e29d87541b8e29f74df1d18ab2a1d770911"
+    },
+    "random-34": {
+      "config": {
+        "arm": "random",
+        "seed": 34,
+        "batch_size": 32,
+        "lr": 2e-06,
+        "epochs": 1,
+        "eval_batch_size": 10,
+        "train_sha256": "1dd34b2a71883a9def5101aea933cb8c1b28204422af019840e79aca514a5882",
+        "base_sha256": "821d1aa69520101d6e0737f78a042ae25b19e5cb9160701909d10434f4aeb0ae",
+        "dev_sha256": "76afe753e72772677a5d76c9c97488aa68955ac1c07204e94ca9c1bf085d21e8",
+        "train_pairs": 7104,
+        "dev_queries": 853,
+        "torch": "2.7.1+cu118",
+        "device": "NVIDIA GeForce RTX 3060 Laptop GPU",
+        "optimizer": "AdamW",
+        "weight_decay": 0.01,
+        "max_grad_norm": 1.0
+      },
+      "result": {
+        "epoch": 1,
+        "updates": 222,
+        "train_loss": 1.6259498310250204,
+        "dev_loss": 2.138800973404561,
+        "metrics": {
+          "hit@5": 0.7420867526377491,
+          "recall@5": 0.538871849341091,
+          "mrr@5": 0.5076983196561157,
+          "ndcg@5": 0.4535370979199513
+        },
+        "train_seconds": 92.01295120001305,
+        "validation_seconds": 23.46927709999727,
+        "peak_mib": 2963.8046875
+      },
+      "scores_sha256": "5b1f2d11058ab143d5c2cc2f02ebb3c7d85e75e92e519125299ebed1e5519f3c",
+      "weights_sha256": "3206c7024684756c4452112a3fa68a4f3b058cd3f615801625fc3008192e22a5"
+    },
+    "mixed-32": {
+      "config": {
+        "arm": "mixed",
+        "seed": 32,
+        "batch_size": 32,
+        "lr": 2e-06,
+        "epochs": 1,
+        "eval_batch_size": 10,
+        "train_sha256": "a2f07375540b3c65f549d955857ccd93d7dd733eb41fab231029067fb49489ef",
+        "base_sha256": "821d1aa69520101d6e0737f78a042ae25b19e5cb9160701909d10434f4aeb0ae",
+        "dev_sha256": "76afe753e72772677a5d76c9c97488aa68955ac1c07204e94ca9c1bf085d21e8",
+        "train_pairs": 7104,
+        "dev_queries": 853,
+        "torch": "2.7.1+cu118",
+        "device": "NVIDIA GeForce RTX 3060 Laptop GPU",
+        "optimizer": "AdamW",
+        "weight_decay": 0.01,
+        "max_grad_norm": 1.0
+      },
+      "result": {
+        "epoch": 1,
+        "updates": 222,
+        "train_loss": 2.0392934918940604,
+        "dev_loss": 1.4743287050037492,
+        "metrics": {
+          "hit@5": 0.7479484173505275,
+          "recall@5": 0.5423888481687581,
+          "mrr@5": 0.5141852286049238,
+          "ndcg@5": 0.4577812449403388
+        },
+        "train_seconds": 74.49238089998835,
+        "validation_seconds": 20.38668240001425,
+        "peak_mib": 2971.82275390625
+      },
+      "scores_sha256": "c29fa048ad8376b6de28bdd1fd887ce77bf82273752f2c22f2621f83fd74e1f3",
+      "weights_sha256": "a53ca66eb15cc8f83a04e52c728c33597eb4cf260c45aee1f2ebea943966b313"
+    },
+    "mixed-33": {
+      "config": {
+        "arm": "mixed",
+        "seed": 33,
+        "batch_size": 32,
+        "lr": 2e-06,
+        "epochs": 1,
+        "eval_batch_size": 10,
+        "train_sha256": "a2f07375540b3c65f549d955857ccd93d7dd733eb41fab231029067fb49489ef",
+        "base_sha256": "821d1aa69520101d6e0737f78a042ae25b19e5cb9160701909d10434f4aeb0ae",
+        "dev_sha256": "76afe753e72772677a5d76c9c97488aa68955ac1c07204e94ca9c1bf085d21e8",
+        "train_pairs": 7104,
+        "dev_queries": 853,
+        "torch": "2.7.1+cu118",
+        "device": "NVIDIA GeForce RTX 3060 Laptop GPU",
+        "optimizer": "AdamW",
+        "weight_decay": 0.01,
+        "max_grad_norm": 1.0
+      },
+      "result": {
+        "epoch": 1,
+        "updates": 222,
+        "train_loss": 2.0412768273203223,
+        "dev_loss": 1.4265376271337167,
+        "metrics": {
+          "hit@5": 0.7456037514654161,
+          "recall@5": 0.5408452764610597,
+          "mrr@5": 0.5132669011332551,
+          "ndcg@5": 0.45679959734185066
+        },
+        "train_seconds": 90.54168039999786,
+        "validation_seconds": 24.08631150002475,
+        "peak_mib": 2985.24072265625
+      },
+      "scores_sha256": "6dec7826eb2cfb68681c11ddb9e1897111ca9131c4173abbccd0a0fab4aad276",
+      "weights_sha256": "2f1ebd44256cca0b261fe3c70da7b0121a8b0f6755161e90af3b441587a8a931"
+    },
+    "mixed-34": {
+      "config": {
+        "arm": "mixed",
+        "seed": 34,
+        "batch_size": 32,
+        "lr": 2e-06,
+        "epochs": 1,
+        "eval_batch_size": 10,
+        "train_sha256": "a2f07375540b3c65f549d955857ccd93d7dd733eb41fab231029067fb49489ef",
+        "base_sha256": "821d1aa69520101d6e0737f78a042ae25b19e5cb9160701909d10434f4aeb0ae",
+        "dev_sha256": "76afe753e72772677a5d76c9c97488aa68955ac1c07204e94ca9c1bf085d21e8",
+        "train_pairs": 7104,
+        "dev_queries": 853,
+        "torch": "2.7.1+cu118",
+        "device": "NVIDIA GeForce RTX 3060 Laptop GPU",
+        "optimizer": "AdamW",
+        "weight_decay": 0.01,
+        "max_grad_norm": 1.0
+      },
+      "result": {
+        "epoch": 1,
+        "updates": 222,
+        "train_loss": 2.0381694570318,
+        "dev_loss": 1.48584647961878,
+        "metrics": {
+          "hit@5": 0.7491207502930832,
+          "recall@5": 0.5431313256990433,
+          "mrr@5": 0.5132278233685034,
+          "ndcg@5": 0.45758440840670717
+        },
+        "train_seconds": 102.3915044000023,
+        "validation_seconds": 22.316147200006526,
+        "peak_mib": 2975.56494140625
+      },
+      "scores_sha256": "71e381cf5dc30e24edab901a66f6247eefff6e9fa2ff81a6c934a5461008683d",
+      "weights_sha256": "4e76b85ac8a2ce2fa39add67c4fd47edb556cbdb689a5ee8e78d79941cec3a8d"
+    }
+  },
+  "means": {
+    "random": {
+      "hit@5": 0.7424775302852676,
+      "recall@5": 0.5392626269886096,
+      "mrr@5": 0.5086231600885762,
+      "ndcg@5": 0.4541567475896534
+    },
+    "mixed": {
+      "hit@5": 0.747557639703009,
+      "recall@5": 0.542121816776287,
+      "mrr@5": 0.513559984368894,
+      "ndcg@5": 0.4573884168962989
+    },
+    "pretrained": {
+      "hit@5": 0.7198124267291911,
+      "recall@5": 0.5209044513619697,
+      "mrr@5": 0.4686400937866354,
+      "ndcg@5": 0.4255022501939699
+    }
+  },
+  "delta_by_seed": {
+    "32": {
+      "hit@5": 0.0058616647127783805,
+      "recall@5": 0.003712387651426341,
+      "mrr@5": 0.005959359124658059,
+      "ndcg@5": 0.004049325761594835
+    },
+    "33": {
+      "hit@5": 0.0023446658851112856,
+      "recall@5": 0.0006057053536537849,
+      "mrr@5": 0.003321610003907738,
+      "ndcg@5": 0.0015983716715857743
+    },
+    "34": {
+      "hit@5": 0.007033997655334079,
+      "recall@5": 0.004259476357952319,
+      "mrr@5": 0.0055295037123876956,
+      "ndcg@5": 0.004047310486755884
+    }
+  },
+  "paired_delta_sd": {
+    "hit@5": 0.0024404056265722803,
+    "recall@5": 0.001970652324483543,
+    "mrr@5": 0.0014152320615021998,
+    "ndcg@5": 0.0014144776028102862
+  },
+  "papers": 277,
+  "queries": 853,
+  "mixed_minus_random": {
+    "hit@5": {
+      "delta": 0.005080109417741306,
+      "lower": -1.2942706918090058e-19,
+      "upper": 0.010827602670307487,
+      "p": 0.09719028097190281,
+      "holm_p": 0.23677632236776322
+    },
+    "recall@5": {
+      "delta": 0.0028591897876774778,
+      "lower": -0.00023783294163728954,
+      "upper": 0.006421463139850608,
+      "p": 0.09419058094190581,
+      "holm_p": 0.23677632236776322
+    },
+    "mrr@5": {
+      "delta": 0.004936824280317833,
+      "lower": -0.00017382526495875197,
+      "upper": 0.010101025295068617,
+      "p": 0.06029397060293971,
+      "holm_p": 0.23677632236776322
+    },
+    "ndcg@5": {
+      "delta": 0.0032316693066454898,
+      "lower": -9.635863579656347e-05,
+      "upper": 0.006574637334450347,
+      "p": 0.059194080591940805,
+      "holm_p": 0.23677632236776322
+    }
+  }
+}

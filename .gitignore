@@ -27,3 +27,6 @@ crash.*.log
 
 # Local QASPER data
 /evaluation/datasets/qasper/
+
+# Local operation journals
+/steps/

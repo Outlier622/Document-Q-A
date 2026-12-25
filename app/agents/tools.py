@@ -6,6 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.services.document_retrieval_service import retrieve_document
 from app.services.web_search_service import search_web
+from app.services.query_rewrite import document_query
 
 
 class SearchInput(BaseModel):
@@ -20,10 +21,12 @@ class HistoryInput(BaseModel):
 def build_tools(request, top_k: int, *, retriever=None):
     """Tool schemas expose questions only, never paths, session IDs or document IDs."""
     def document_search(query: str) -> dict:
+        if query.strip() == request.query.strip():
+            query = document_query(query, request.chat_history, request.document_id)
         chunks = (retriever or retrieve_document)(
             request.session_id, query, top_k, document_id=request.document_id,
         )
-        return {"document_id": request.document_id, "excerpts": chunks}
+        return {"document_id": request.document_id, "excerpts": chunks, "retrieval_query": query}
 
     def web_search(query: str) -> dict:
         today = datetime.now(timezone.utc).date().isoformat()

@@ -1,0 +1,19 @@
+{
+  "split": "dev",
+  "size": 1000,
+  "overlap": 200,
+  "stride": 800,
+  "documents": 281,
+  "windows": 8883,
+  "source_chars": 7051279,
+  "emitted_chars": 8771679,
+  "full_windows": 8602,
+  "questions": 1005,
+  "evidence": 2796,
+  "intact": 1739,
+  "oversize": 297,
+  "excluded_nonunique": 12,
+  "intact_rate": 0.6219599427753935,
+  "duplicate_fraction": 0.19613120817576657,
+  "window_sha256": "bddc37d12c70acf74c440df3e699d4a72d35a1f56a4a8fc76c8e83966604b05d"
+}

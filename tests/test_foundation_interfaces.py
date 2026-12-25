@@ -58,10 +58,11 @@ class FoundationTests(unittest.TestCase):
         self.assertEqual(resolved.document_id, document)
         self.assertFalse(resolved.web_search_enabled)
 
-    def test_old_foreign_and_path_document_ids_rejected_before_model(self):
+    def test_foreign_and_path_document_ids_rejected_before_model(self):
         old = self.attach()
         self.attach()
-        for document in [old, str(uuid.uuid4()), "../../other/index"]:
+        self.assertEqual(resolve_query_context(self.request(document_id=old)).document_id, old)
+        for document in [str(uuid.uuid4()), "../../other/index"]:
             with patch.object(rag_service, "classify_query") as classify:
                 with self.assertRaises(HTTPException) as error:
                     asyncio.run(rag_service.query_assistant(self.request(document_id=document)))
@@ -74,15 +75,90 @@ class FoundationTests(unittest.TestCase):
             resolve_query_context(self.request())
         self.assertEqual(error.exception.status_code, 409)
 
-    def test_document_replacement_preserves_only_independent_history(self):
+    def test_document_switch_isolates_history_and_preserves_inflight_replies(self):
         old = self.attach()
         sessions.save_message(self.session, None, "General", "Answer")
         sessions.save_message(self.session, old, "Old document", "Answer")
         self.attach()
         resolved = resolve_query_context(self.request())
         self.assertEqual([item.query for item in resolved.chat_history], ["General"])
+        sessions.save_message(self.session, old, "Late answer", "Answer")
+        previous = resolve_query_context(self.request(document_id=old))
+        self.assertEqual([x.query for x in previous.chat_history],
+                         ["General", "Old document", "Late answer"])
+        self.assertNotEqual(sessions.get_active_session(self.session)["document_id"], old)
+        sessions.select_document(self.session, old)
+        resumed = sessions.start_or_resume_session(self.client)
+        self.assertEqual(resumed["document_id"], old)
+        self.assertEqual(len(resumed["documents"]), 2)
+        self.assertEqual(len(resumed["chat_history"]), 3)
+
+    def test_legacy_pointer_survives_first_new_upload(self):
+        old = str(uuid.uuid4())
+        with sessions.SessionLocal.begin() as db:
+            row = db.get(sessions.SessionRecord, self.session)
+            row.document_id, row.uploaded_filename = old, "legacy.pdf"
+        self.assertEqual(sessions.get_active_session(self.session)["documents"][0]["document_id"], old)
+        new = self.attach()
+        sessions.set_session_document(self.session, old, "legacy.pdf")
+        self.assertEqual(sessions.get_active_session(self.session)["document_id"], new)
+        self.assertEqual(sessions.select_document(self.session, old)["uploaded_filename"], "legacy.pdf")
+
+    def test_foreign_document_cannot_be_selected_or_written(self):
+        other = sessions.start_or_resume_session(str(uuid.uuid4()))["session_id"]
+        doc = self.attach()
+        with self.assertRaises(FileNotFoundError):
+            sessions.select_document(other, doc)
         with self.assertRaises(ValueError):
-            sessions.save_message(self.session, old, "Late answer", "Answer")
+            sessions.save_message(other, doc, "query", "answer")
+
+    def test_delete_rollback_on_database_failure(self):
+        from sqlalchemy import event
+        from app.services import library_service as library
+
+        uid = self.attach()
+        sessions.save_message(self.session, uid, "Q", "A")
+
+        def reject_commit(db):
+            raise RuntimeError("commit failed")
+
+        with tempfile.TemporaryDirectory() as folder:
+            base = Path(folder)
+            artifacts = {"pdf": base / "pdfs" / "one.pdf", "vector": base / "index"}
+            for path in artifacts.values():
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(b"original")
+            target = sessions.SessionLocal.class_
+            event.listen(target, "before_commit", reject_commit)
+            try:
+                with patch.object(library, "paths", return_value=artifacts):
+                    with self.assertRaisesRegex(RuntimeError, "commit failed"):
+                        library.manage(self.session, uid, "delete")
+            finally:
+                event.remove(target, "before_commit", reject_commit)
+            for path in artifacts.values():
+                self.assertEqual(path.read_bytes(), b"original")
+        state = sessions.get_active_session(self.session)
+        self.assertEqual(state["document_id"], uid)
+        self.assertEqual(len(state["chat_history"]), 1)
+
+    def test_delete_nonselected_preserves_general_history(self):
+        from app.services import library_service as library
+        uid = self.attach()
+        sessions.save_message(self.session, uid, "Linked", "A")
+        sessions.save_message(self.session, None, "Shared", "B")
+        current = self.attach()
+        with tempfile.TemporaryDirectory() as folder:
+            files = {"pdf": Path(folder) / "pdfs" / "file.pdf"}
+            with patch.object(library, "paths", return_value=files):
+                library.manage(self.session, uid, "delete")
+        state = sessions.get_active_session(self.session)
+        self.assertEqual(state["document_id"], current)
+        self.assertEqual([m["query"] for m in state["chat_history"]], ["Shared"])
+        with self.assertRaises(ValueError):
+            sessions.save_message(self.session, uid, "Late", "A")
+        with sessions.SessionLocal() as db:
+            self.assertFalse(db.query(sessions.MessageRecord).filter_by(document_id=uid).count())
 
     def test_retrieval_checks_current_document_before_storage(self):
         self.attach()
@@ -141,10 +217,15 @@ class FoundationTests(unittest.TestCase):
                 self.assertEqual(response.status_code, 200)
                 self.assertEqual(response.json()["query_category"], "GENERAL")
 
-    def test_document_changed_during_answer_returns_conflict(self):
+    def test_inflight_answer_stays_bound_and_ended_session_returns_conflict(self):
         old = self.attach()
         resolved = resolve_query_context(self.request(document_id=old))
         self.attach()
+        rag_service._save_answer(resolved, "Late answer", "DOCUMENT", "uploaded_document")
+        self.assertEqual(sessions.get_active_session(self.session)["chat_history"], [])
+        self.assertEqual(sessions.select_document(self.session, old)["chat_history"][0]["answer"],
+                         "Late answer")
+        sessions.end_session(self.client, self.session)
         with self.assertRaises(HTTPException) as error:
             rag_service._save_answer(resolved, "Late answer", "DOCUMENT", "uploaded_document")
         self.assertEqual(error.exception.status_code, 409)

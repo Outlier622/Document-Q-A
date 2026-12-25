@@ -4,6 +4,7 @@ from dotenv import load_dotenv
 from langchain_google_genai import ChatGoogleGenerativeAI
 from langchain_classic.chains import RetrievalQA
 from langchain_core.prompts import PromptTemplate
+from langchain_core.retrievers import BaseRetriever
 from tenacity import retry, stop_after_attempt, wait_fixed
 
 from app.core.logger import configure_logging
@@ -68,7 +69,8 @@ def create_rag_chain(vector_store, *, llm=None):
         chain = RetrievalQA.from_chain_type(
             llm=llm,
             chain_type="stuff",
-            retriever=vector_store.as_retriever(
+            return_source_documents=True,
+            retriever=vector_store if isinstance(vector_store, BaseRetriever) else vector_store.as_retriever(
                 search_type="similarity",
                 search_kwargs={"k": 5},
             ),
